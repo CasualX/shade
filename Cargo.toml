@@ -43,6 +43,6 @@ glutin = "0.32"
 glutin-winit = "0.5"
 winit = "0.30"
 raw-window-handle = "0.6"
-urandom = "0.2"
+urandom = "1.0.0-alpha.2"
 rustydialogs = "0.4.2"
 clap = { version = "4.5", features = ["cargo"] }

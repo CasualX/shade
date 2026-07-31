@@ -191,9 +191,9 @@ impl Renderable {
 		let mut rng = urandom::new();
 		for _y in 0..N {
 			for _x in 0..N {
-				let px = rng.range(bounds.mins.x..bounds.maxs.x);
-				let py = rng.range(bounds.mins.y..bounds.maxs.y);
-				let pz = rng.range(bounds.mins.z..bounds.maxs.z);
+				let px = rng.uniform(bounds.mins.x..bounds.maxs.x);
+				let py = rng.uniform(bounds.mins.y..bounds.maxs.y);
+				let pz = rng.uniform(bounds.mins.z..bounds.maxs.z);
 				initial_data.push(px);
 				initial_data.push(py);
 				initial_data.push(pz);
