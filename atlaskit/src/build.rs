@@ -85,6 +85,7 @@ struct SpriteSpec {
 	processor: ProcessorSpec,
 	margin: i32,
 	gutter: manifest::GutterMode,
+	blit_rect: Option<Recti>,
 	transform: atlas::Transform,
 	origin: Point2i,
 }
@@ -115,6 +116,7 @@ enum FontCharset {
 enum EntryProcessor {
 	Blit {
 		gutter: manifest::GutterMode,
+		rect: Option<Recti>,
 	},
 	Font {
 		name: String,
@@ -266,6 +268,7 @@ fn resolve_manifest(path: &Path) -> Result<AtlasSpec> {
 			processor,
 			margin: sprite.margin.unwrap_or(margin),
 			gutter: sprite.gutter.unwrap_or(gutter),
+			blit_rect: sprite.blit_rect,
 			transform: sprite.transform.unwrap_or_default(),
 			origin: sprite.origin.unwrap_or(Point2i(0, 0)),
 		};
@@ -382,6 +385,14 @@ fn validate_sprite(manifest: &Path, sprite: &SpriteSpec) -> Result<()> {
 	if sprite.margin < 0 {
 		fail!("manifest '{}' [Sprite:{}]: Margin must be non-negative", manifest.display(), sprite.name);
 	}
+	if let Some(rect) = sprite.blit_rect {
+		if !matches!(sprite.processor, ProcessorSpec::Blit) {
+			fail!("manifest '{}' [Sprite:{}]: Blit.Rect is only valid with the blit processor", manifest.display(), sprite.name);
+		}
+		if rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 || rect.x.checked_add(rect.width).is_none() || rect.y.checked_add(rect.height).is_none() {
+			fail!("manifest '{}' [Sprite:{}]: Blit.Rect must have non-negative coordinates and positive dimensions", manifest.display(), sprite.name);
+		}
+	}
 	match &sprite.processor {
 		ProcessorSpec::Blit if has_extension(&sprite.path, "svg") => {
 			fail!("manifest '{}' [Sprite:{}] cannot blit SVG Path '{}'; use Processor=msdfgen", manifest.display(), sprite.name, sprite.path.display());
@@ -455,7 +466,7 @@ fn build_atlas(atlas_spec: &AtlasSpec, options: &BuildOptions, temp_dir: Option<
 		}
 		else {
 			let gutter = match &entry.key.processor {
-				EntryProcessor::Blit { gutter } => bitmap_gutter_mode(*gutter),
+				EntryProcessor::Blit { gutter, .. } => bitmap_gutter_mode(*gutter),
 				EntryProcessor::Font { .. } => image::BlitGutterMode::Edge,
 				EntryProcessor::Msdfgen { .. } => unreachable!("msdfgen renders its own gutter"),
 			};
@@ -659,7 +670,7 @@ fn plan_loads(sprite_specs: &[SpriteSpec]) -> (Vec<LoadJob<'_>>, Vec<usize>) {
 		let key = EntryKey {
 			path: sprite.path.clone(),
 			processor: match &sprite.processor {
-				ProcessorSpec::Blit => EntryProcessor::Blit { gutter: sprite.gutter },
+				ProcessorSpec::Blit => EntryProcessor::Blit { gutter: sprite.gutter, rect: sprite.blit_rect },
 				ProcessorSpec::Msdfgen(settings) => EntryProcessor::Msdfgen {
 					mode: settings.mode,
 					range_bits: settings.range.to_bits(),
@@ -751,10 +762,30 @@ fn process_msdfgen(options: &BuildOptions, sprite: &SpriteSpec, settings: &Msdfg
 
 fn process_bitmap(sprite: &SpriteSpec) -> Result<ProcessedImage> {
 	let image = image::ImageRGBA::load_file(&sprite.path).map_err(|err| error!("failed to load Path '{}' for [Sprite:{}]: {err}", sprite.path.display(), sprite.name))?;
+	let image = crop_bitmap(sprite, image)?;
 	let doubled_margin = sprite.margin.checked_mul(2).ok_or_else(|| error!("[Sprite:{}] Margin is too large", sprite.name))?;
 	image.width.checked_add(doubled_margin).ok_or_else(|| error!("[Sprite:{}] occupied width overflows", sprite.name))?;
 	image.height.checked_add(doubled_margin).ok_or_else(|| error!("[Sprite:{}] occupied height overflows", sprite.name))?;
 	Ok(ProcessedImage { content_width: image.width, content_height: image.height, image, rendered_gutter: false })
+}
+
+fn crop_bitmap(sprite: &SpriteSpec, image: image::ImageRGBA) -> Result<image::ImageRGBA> {
+	if let Some(rect) = sprite.blit_rect {
+		return image.sub_image(rect.x, rect.y, rect.width, rect.height).ok_or_else(|| {
+			error!(
+				"Blit.Rect={},{},{},{} for [Sprite:{}] exceeds Path '{}' dimensions {}x{}",
+				rect.x,
+				rect.y,
+				rect.width,
+				rect.height,
+				sprite.name,
+				sprite.path.display(),
+				image.width,
+				image.height,
+			)
+		});
+	}
+	Ok(image)
 }
 
 fn create_temp_dir(options: &BuildOptions) -> Result<PathBuf> {

@@ -127,6 +127,7 @@ Atlaskit does not derive atlas metadata from either generator's mode or range.
 | `Processor` | no | Overrides the atlas processor with `blit` or `msdfgen`. |
 | `Margin` | no | Overrides the atlas margin. |
 | `Blit.Gutter` | no | Overrides the atlas bitmap gutter mode. It is ignored by `msdfgen`. |
+| `Blit.Rect` | no | Copies only the bitmap subrectangle `X,Y,W,H`. Coordinates are measured from the source image's top-left corner; width and height must be positive. |
 | `Transform` | no | UV transform stored in the JSON metadata; see below. Defaults to `None`. |
 | `Origin` | no | `X,Y` pixel coordinate relative to the sprite's top-left corner. Defaults to `0,0`. |
 | `Msdfgen.Size` | no | Overrides the atlas SVG size. |
@@ -225,7 +226,9 @@ logical sprite rectangle.
 ## Input processing and margins
 
 The `blit` processor accepts lowercase `.png`, `.gif`, `.jpg`, and `.jpeg` paths.
-It cannot copy SVG files. `Blit.Gutter=ClampToEdge` extends the source image's
+It cannot copy SVG files. `Blit.Rect=X,Y,W,H` selects a subrectangle of the
+source image before its margin is generated; the rectangle must fit completely
+inside the source. `Blit.Gutter=ClampToEdge` extends the selected image's
 edge pixels into the margin, `Blit.Gutter=SelfTiled` wraps pixels from the
 opposite edge, and `Blit.Gutter=Transparent` fills the margin with transparent
 black.
@@ -235,7 +238,8 @@ of distance-field pixels rendered by msdfgen rather than duplicated border pixel
 so the `Blit.Gutter` property is ignored for these sprites.
 
 Atlaskit deduplicates sprites that have the same resolved path, processor
-settings, and margin. Bitmap gutter mode is part of those processor settings.
+settings, and margin. Bitmap gutter mode and `Blit.Rect` are part of those
+processor settings.
 `Transform` and `Origin` may differ without causing a second copy of the pixels
 to be packed.
 

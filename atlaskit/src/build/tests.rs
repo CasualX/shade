@@ -40,6 +40,7 @@ fn deduplicates_sprite_pixels_independently_of_export_metadata() {
 			processor: processor.clone(),
 			margin: 2,
 			gutter: manifest::GutterMode::ClampToEdge,
+			blit_rect: None,
 			transform: atlas::Transform::None,
 			origin: Point2i(0, 0),
 		},
@@ -50,6 +51,7 @@ fn deduplicates_sprite_pixels_independently_of_export_metadata() {
 			processor,
 			margin: 2,
 			gutter: manifest::GutterMode::Transparent,
+			blit_rect: None,
 			transform: atlas::Transform::Rotate180,
 			origin: Point2i(4, 8),
 		},
@@ -70,6 +72,7 @@ fn bitmap_gutter_mode_participates_in_pixel_deduplication() {
 			processor: ProcessorSpec::Blit,
 			margin: 1,
 			gutter: manifest::GutterMode::ClampToEdge,
+			blit_rect: Some(Recti(0, 0, 16, 16)),
 			transform: atlas::Transform::None,
 			origin: Point2i(0, 0),
 		},
@@ -80,6 +83,7 @@ fn bitmap_gutter_mode_participates_in_pixel_deduplication() {
 			processor: ProcessorSpec::Blit,
 			margin: 1,
 			gutter: manifest::GutterMode::SelfTiled,
+			blit_rect: Some(Recti(0, 0, 16, 16)),
 			transform: atlas::Transform::None,
 			origin: Point2i(0, 0),
 		},
@@ -88,6 +92,85 @@ fn bitmap_gutter_mode_participates_in_pixel_deduplication() {
 	let (jobs, sprite_entry_indices) = plan_loads(&sprites);
 	assert_eq!(jobs.len(), 2);
 	assert_eq!(sprite_entry_indices, [0, 1]);
+}
+
+#[test]
+fn bitmap_rect_participates_in_pixel_deduplication() {
+	let sprite = |name: &str, blit_rect| SpriteSpec {
+		name: name.to_owned(),
+		path: PathBuf::from("sheet.png"),
+		duration: None,
+		processor: ProcessorSpec::Blit,
+		margin: 1,
+		gutter: manifest::GutterMode::ClampToEdge,
+		blit_rect,
+		transform: atlas::Transform::None,
+		origin: Point2i(0, 0),
+	};
+	let sprites = vec![
+		sprite("First", Some(Recti(0, 0, 16, 16))),
+		sprite("FirstAlias", Some(Recti(0, 0, 16, 16))),
+		sprite("Second", Some(Recti(16, 0, 16, 16))),
+		sprite("Whole", None),
+	];
+
+	let (jobs, sprite_entry_indices) = plan_loads(&sprites);
+	assert_eq!(jobs.len(), 3);
+	assert_eq!(sprite_entry_indices, [0, 0, 1, 2]);
+}
+
+#[test]
+fn bitmap_rect_selects_only_the_requested_pixels() {
+	let mut sprite = SpriteSpec {
+		name: "Tile".to_owned(),
+		path: PathBuf::from("sheet.png"),
+		duration: None,
+		processor: ProcessorSpec::Blit,
+		margin: 1,
+		gutter: manifest::GutterMode::ClampToEdge,
+		blit_rect: Some(Recti(1, 1, 2, 2)),
+		transform: atlas::Transform::None,
+		origin: Point2i(0, 0),
+	};
+	let pixels = (0..16).map(|value| [value, 0, 0, 255]).collect();
+	let cropped = crop_bitmap(&sprite, image::ImageRGBA::from_raw(4, 4, pixels)).unwrap();
+
+	assert_eq!((cropped.width, cropped.height), (2, 2));
+	assert_eq!(cropped.data, [[5, 0, 0, 255], [6, 0, 0, 255], [9, 0, 0, 255], [10, 0, 0, 255]]);
+
+	sprite.blit_rect = Some(Recti(3, 3, 2, 2));
+	assert!(crop_bitmap(&sprite, image::ImageRGBA::new(4, 4, [0, 0, 0, 0])).is_err());
+}
+
+#[test]
+fn validates_bitmap_rect_geometry_and_processor() {
+	let mut sprite = SpriteSpec {
+		name: "Tile".to_owned(),
+		path: PathBuf::from("sheet.png"),
+		duration: None,
+		processor: ProcessorSpec::Blit,
+		margin: 1,
+		gutter: manifest::GutterMode::ClampToEdge,
+		blit_rect: Some(Recti(1, 2, 3, 4)),
+		transform: atlas::Transform::None,
+		origin: Point2i(0, 0),
+	};
+	assert!(validate_sprite(Path::new("atlas.ini"), &sprite).is_ok());
+
+	sprite.blit_rect = Some(Recti(-1, 2, 3, 4));
+	assert!(validate_sprite(Path::new("atlas.ini"), &sprite).is_err());
+
+	sprite.blit_rect = Some(Recti(1, 2, 3, 4));
+	sprite.processor = ProcessorSpec::Msdfgen(MsdfgenSpec {
+		mode: msdfgen::Mode::Mtsdf,
+		range: 4.0,
+		size: 32.0,
+		autoframe: false,
+		y_flip: false,
+		overlap: false,
+		fill_rule: msdfgen::FillRule::NonZero,
+	});
+	assert!(validate_sprite(Path::new("atlas.ini"), &sprite).is_err());
 }
 
 #[test]
@@ -214,6 +297,7 @@ fn repeated_sprite_specs_emit_an_animated_sprite_in_manifest_order() {
 		processor: ProcessorSpec::Blit,
 		margin: 1,
 		gutter: manifest::GutterMode::ClampToEdge,
+		blit_rect: None,
 		transform,
 		origin,
 	};
@@ -254,6 +338,7 @@ fn rejects_autoframe_with_a_nonzero_margin() {
 		}),
 		margin: 2,
 		gutter: manifest::GutterMode::ClampToEdge,
+		blit_rect: None,
 		transform: atlas::Transform::None,
 		origin: Point2i(0, 0),
 	};

@@ -174,6 +174,7 @@ pub struct Sprite {
 	pub processor: Option<SpriteProcessor>,
 	pub margin: Option<i32>,
 	pub gutter: Option<GutterMode>,
+	pub blit_rect: Option<Recti>,
 	pub transform: Option<atlas::Transform>,
 	pub origin: Option<Point2i>,
 	pub msdfgen: Msdfgen,
@@ -190,6 +191,7 @@ impl Sprite {
 			"Processor" => set_once(line, key, &mut self.processor, SpriteProcessor::parse(value).ok_or_else(|| Error::value(line, key, value, "blit or msdfgen"))?),
 			"Margin" => set_once(line, key, &mut self.margin, value.parse().map_err(|_| Error::value(line, key, value, "a number"))?),
 			"Blit.Gutter" => set_once(line, key, &mut self.gutter, GutterMode::parse(value).ok_or_else(|| Error::value(line, key, value, "ClampToEdge, SelfTiled, or Transparent"))?),
+			"Blit.Rect" => set_once(line, key, &mut self.blit_rect, parse_rect(value).ok_or_else(|| Error::value(line, key, value, "X,Y,W,H"))?),
 			"Transform" => set_once(line, key, &mut self.transform, value.parse().map_err(|_| Error::value(line, key, value, "a Shade Transform"))?),
 			"Origin" => set_once(line, key, &mut self.origin, value.parse().map_err(|_| Error::value(line, key, value, "X,Y"))?),
 			_ => Error::document(line, format!("unknown sprite property '{key}'")),
@@ -290,13 +292,18 @@ fn parse_duration(value: &str) -> Option<f32> {
 	}
 }
 
+fn parse_rect(value: &str) -> Option<Recti> {
+	let values = value.parse::<Vec4i>().ok()?;
+	Some(Recti(values.x, values.y, values.z, values.w))
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
 
 	#[test]
 	fn parses_document_dom() {
-		let document = Manifest::parse("Kind=msdf\nDistanceRange=6\nMargin=2\nBlit.Gutter=SelfTiled\nRecoverAlphaColors=true\nMsdfgen.Size=32\nMsdfAtlasGen.Size=36\n[Sprite:icon]\nPath=icon.svg\nBlit.Gutter=Transparent\nOrigin=-2, 3\n[Font:UI]\nPath=ui.ttf\nMsdfAtlasGen.Charset=ui.txt\nMsdfAtlasGen.Size=40\n").unwrap();
+		let document = Manifest::parse("Kind=msdf\nDistanceRange=6\nMargin=2\nBlit.Gutter=SelfTiled\nRecoverAlphaColors=true\nMsdfgen.Size=32\nMsdfAtlasGen.Size=36\n[Sprite:icon]\nPath=icon.png\nBlit.Gutter=Transparent\nBlit.Rect=1, 2, 30, 20\nOrigin=-2, 3\n[Font:UI]\nPath=ui.ttf\nMsdfAtlasGen.Charset=ui.txt\nMsdfAtlasGen.Size=40\n").unwrap();
 		assert_eq!(document.kind, Some(atlas::Kind::Msdf));
 		assert_eq!(document.distance_range, Some(6.0));
 		assert_eq!(document.margin, Some(2));
@@ -306,8 +313,9 @@ mod tests {
 		assert_eq!(document.msdf_atlas_gen.size, Some(36.0));
 		assert_eq!(document.sprites.len(), 1);
 		assert_eq!(document.sprites[0].name, "icon");
-		assert_eq!(document.sprites[0].path.as_deref(), Some("icon.svg"));
+		assert_eq!(document.sprites[0].path.as_deref(), Some("icon.png"));
 		assert_eq!(document.sprites[0].gutter, Some(GutterMode::Transparent));
+		assert_eq!(document.sprites[0].blit_rect, Some(Recti(1, 2, 30, 20)));
 		assert_eq!(document.sprites[0].origin, Some(Point2i(-2, 3)));
 		assert_eq!(document.fonts.len(), 1);
 		assert_eq!(document.fonts[0].name, "UI");
@@ -417,5 +425,13 @@ mod tests {
 		assert_eq!(parse_duration("2/frames"), None);
 		assert_eq!(parse_duration("2/60/2"), None);
 		assert_eq!(parse_duration("/60"), None);
+	}
+
+	#[test]
+	fn blit_rect_requires_four_integers() {
+		assert_eq!(parse_rect("1, 2, 30, 20"), Some(Recti(1, 2, 30, 20)));
+		assert!(Manifest::parse("[Sprite:Icon]\nBlit.Rect=1,2,30").is_err());
+		assert!(Manifest::parse("[Sprite:Icon]\nBlit.Rect=1,2,wide,20").is_err());
+		assert!(Manifest::parse("[Sprite:Icon]\nBlit.Rect=1,2,30,20\nBlit.Rect=0,0,1,1").is_err());
 	}
 }
