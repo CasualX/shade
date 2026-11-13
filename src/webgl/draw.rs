@@ -12,54 +12,72 @@ fn gl_draw_mask(mask: &crate::DrawMask) {
 
 fn gl_blend(blend_mode: crate::BlendMode) {
 	struct GlBlend {
-		sfactor: api::types::GLenum,
-		dfactor: api::types::GLenum,
+		src_rgb: api::types::GLenum,
+		dst_rgb: api::types::GLenum,
+		src_alpha: api::types::GLenum,
+		dst_alpha: api::types::GLenum,
 		equation: api::types::GLenum,
 	}
 	let p = match blend_mode {
 		crate::BlendMode::Solid => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ZERO,
+			src_rgb: api::ONE,
+			dst_rgb: api::ZERO,
+			src_alpha: api::ONE,
+			dst_alpha: api::ZERO,
 			equation: api::FUNC_ADD,
 		},
 		crate::BlendMode::Alpha => GlBlend {
-			sfactor: api::SRC_ALPHA,
-			dfactor: api::ONE_MINUS_SRC_ALPHA,
+			src_rgb: api::SRC_ALPHA,
+			dst_rgb: api::ONE_MINUS_SRC_ALPHA,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE_MINUS_SRC_ALPHA,
 			equation: api::FUNC_ADD,
 		},
 		crate::BlendMode::PremultipliedAlpha => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ONE_MINUS_SRC_ALPHA,
+			src_rgb: api::ONE,
+			dst_rgb: api::ONE_MINUS_SRC_ALPHA,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE_MINUS_SRC_ALPHA,
 			equation: api::FUNC_ADD,
 		},
 		crate::BlendMode::Additive => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ONE,
+			src_rgb: api::ONE,
+			dst_rgb: api::ONE,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE,
 			equation: api::FUNC_ADD,
 		},
 		crate::BlendMode::Lighten => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ONE,
+			src_rgb: api::ONE,
+			dst_rgb: api::ONE,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE,
 			equation: api::MAX,
 		},
 		crate::BlendMode::Screen => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ONE_MINUS_SRC_COLOR,
+			src_rgb: api::ONE,
+			dst_rgb: api::ONE_MINUS_SRC_COLOR,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE_MINUS_SRC_COLOR,
 			equation: api::FUNC_ADD,
 		},
 		crate::BlendMode::Darken => GlBlend {
-			sfactor: api::ONE,
-			dfactor: api::ONE,
+			src_rgb: api::ONE,
+			dst_rgb: api::ONE,
+			src_alpha: api::ONE,
+			dst_alpha: api::ONE,
 			equation: api::MIN,
 		},
 		crate::BlendMode::Multiply => GlBlend {
-			sfactor: api::DST_COLOR,
-			dfactor: api::ZERO,
+			src_rgb: api::DST_COLOR,
+			dst_rgb: api::ZERO,
+			src_alpha: api::DST_COLOR,
+			dst_alpha: api::ZERO,
 			equation: api::FUNC_ADD,
 		},
 	};
 	unsafe { api::enable(api::BLEND) };
-	unsafe { api::blendFunc(p.sfactor, p.dfactor) };
+	unsafe { api::blendFuncSeparate(p.src_rgb, p.dst_rgb, p.src_alpha, p.dst_alpha) };
 	unsafe { api::blendEquation(p.equation) };
 }
 

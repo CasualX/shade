@@ -12,54 +12,72 @@ fn gl_draw_mask(mask: &crate::DrawMask) {
 
 fn gl_blend(blend_mode: crate::BlendMode) {
 	struct GlBlend {
-		sfactor: GLenum,
-		dfactor: GLenum,
+		src_rgb: GLenum,
+		dst_rgb: GLenum,
+		src_alpha: GLenum,
+		dst_alpha: GLenum,
 		equation: GLenum,
 	}
 	let p = match blend_mode {
 		crate::BlendMode::Solid => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ZERO,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ZERO,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ZERO,
 			equation: gl::FUNC_ADD,
 		},
 		crate::BlendMode::Alpha => GlBlend {
-			sfactor: gl::SRC_ALPHA,
-			dfactor: gl::ONE_MINUS_SRC_ALPHA,
+			src_rgb: gl::SRC_ALPHA,
+			dst_rgb: gl::ONE_MINUS_SRC_ALPHA,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE_MINUS_SRC_ALPHA,
 			equation: gl::FUNC_ADD,
 		},
 		crate::BlendMode::PremultipliedAlpha => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ONE_MINUS_SRC_ALPHA,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ONE_MINUS_SRC_ALPHA,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE_MINUS_SRC_ALPHA,
 			equation: gl::FUNC_ADD,
 		},
 		crate::BlendMode::Additive => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ONE,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ONE,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE,
 			equation: gl::FUNC_ADD,
 		},
 		crate::BlendMode::Lighten => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ONE,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ONE,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE,
 			equation: gl::MAX,
 		},
 		crate::BlendMode::Screen => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ONE_MINUS_SRC_COLOR,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ONE_MINUS_SRC_COLOR,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE_MINUS_SRC_COLOR,
 			equation: gl::FUNC_ADD,
 		},
 		crate::BlendMode::Darken => GlBlend {
-			sfactor: gl::ONE,
-			dfactor: gl::ONE,
+			src_rgb: gl::ONE,
+			dst_rgb: gl::ONE,
+			src_alpha: gl::ONE,
+			dst_alpha: gl::ONE,
 			equation: gl::MIN,
 		},
 		crate::BlendMode::Multiply => GlBlend {
-			sfactor: gl::DST_COLOR,
-			dfactor: gl::ZERO,
+			src_rgb: gl::DST_COLOR,
+			dst_rgb: gl::ZERO,
+			src_alpha: gl::DST_COLOR,
+			dst_alpha: gl::ZERO,
 			equation: gl::FUNC_ADD,
 		},
 	};
 	gl_check!(gl::Enable(gl::BLEND));
-	gl_check!(gl::BlendFunc(p.sfactor, p.dfactor));
+	gl_check!(gl::BlendFuncSeparate(p.src_rgb, p.dst_rgb, p.src_alpha, p.dst_alpha));
 	gl_check!(gl::BlendEquation(p.equation));
 }
 

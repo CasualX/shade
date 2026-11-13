@@ -22,6 +22,7 @@ unsafe extern "C" {
 	pub fn disable(cap: types::GLenum);
 	pub fn scissor(x: types::GLint, y: types::GLint, width: types::GLsizei, height: types::GLsizei);
 	pub fn blendFunc(sfactor: types::GLenum, dfactor: types::GLenum);
+	pub fn blendFuncSeparate(src_rgb: types::GLenum, dst_rgb: types::GLenum, src_alpha: types::GLenum, dst_alpha: types::GLenum);
 	pub fn blendEquation(mode: types::GLenum);
 	pub fn depthFunc(func: types::GLenum);
 	pub fn cullFace(mode: types::GLenum);
@@ -145,6 +146,7 @@ mod stubs {
 	pub unsafe fn disable(_cap: GLenum) {}
 	pub unsafe fn scissor(_x: GLint, _y: GLint, _width: GLsizei, _height: GLsizei) {}
 	pub unsafe fn blendFunc(_sfactor: GLenum, _dfactor: GLenum) {}
+	pub unsafe fn blendFuncSeparate(_src_rgb: GLenum, _dst_rgb: GLenum, _src_alpha: GLenum, _dst_alpha: GLenum) {}
 	pub unsafe fn blendEquation(_mode: GLenum) {}
 	pub unsafe fn depthFunc(_func: GLenum) {}
 	pub unsafe fn cullFace(_mode: GLenum) {}
