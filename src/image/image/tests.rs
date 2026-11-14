@@ -133,6 +133,75 @@ fn draw_rect_clips_against_destination() {
 }
 
 #[test]
+fn raster_lines_cover_all_octants_and_clip_at_image_edges() {
+	let center = Point2i(8, 8);
+	let ink = [255, 180, 70, 255];
+	for end in [Point2i(16, 11), Point2i(11, 16), Point2i(5, 16), Point2i(0, 11), Point2i(0, 5), Point2i(5, 0), Point2i(11, 0), Point2i(16, 5), center] {
+		let mut image = Image::new(17, 17, [0; 4]);
+		image.draw_line(center, end, 0, |_dst, _pos| ink);
+		assert_eq!(image.read(center.x, center.y), Some(ink));
+		assert_eq!(image.read(end.x, end.y), Some(ink));
+	}
+	let mut image = Image::new(17, 17, [0; 4]);
+	image.draw_line(Point2i(-5, 8), Point2i(25, 8), 1, |_dst, _pos| ink);
+	for y in 0..17 {
+		for x in 0..17 {
+			assert_eq!(image.read(x, y), Some(if (7..=9).contains(&y) { ink } else { [0; 4] }));
+		}
+	}
+}
+
+#[test]
+fn outlined_arrows_use_pixel_endpoints_and_point_to_the_destination() {
+	let background = [60, 70, 80, 255];
+	let ink = [255, 208, 94, 255];
+	let outline = [15, 20, 28, 255];
+	let bare = ImageRGBA::new(96, 96, background);
+	let mut forward = bare.clone();
+	forward.draw_arrow_outline(Point2i(26, 48), Point2i(70, 48), 8.0, 0, 1, |_dst, _pos| ink, |_dst, _pos| outline);
+	for x in [26, 70] {
+		assert_eq!(forward.read(x, 48), Some(ink), "pixel endpoints are included");
+	}
+	for x in [16, 80] {
+		assert_eq!(forward.read(x, 48), Some(background));
+	}
+	assert_eq!(forward.read(48, 48), Some(ink));
+	assert_eq!(forward.read(62, 52), Some(ink));
+	assert_eq!(forward.read(62, 44), Some(ink));
+	assert_ne!(forward.read(48, 47), Some(background), "outline is visible");
+	let mut reverse = bare.clone();
+	reverse.draw_arrow_outline(Point2i(70, 48), Point2i(26, 48), 8.0, 0, 1, |_dst, _pos| ink, |_dst, _pos| outline);
+	assert_eq!(reverse.read(62, 52), Some(background));
+	assert_eq!(reverse.read(34, 52), Some(ink));
+	let mut coincident = bare.clone();
+	coincident.draw_arrow_outline(Point2i(48, 48), Point2i(48, 48), 8.0, 0, 1, |_dst, _pos| ink, |_dst, _pos| outline);
+	assert_eq!(coincident.data, bare.data);
+}
+
+#[test]
+fn lines_and_arrows_generate_and_blend_pixels_using_image_coordinates() {
+	let mut line = Image::new(5, 3, 10u16);
+	line.draw_line(Point2i(1, 1), Point2i(3, 1), 0, |dst, pos| dst + 40 + pos.x as u16);
+	assert_eq!(line.row(1).unwrap(), &[10, 51, 52, 53, 10]);
+	assert_eq!(line.row(0).unwrap(), &[10; 5]);
+	assert_eq!(line.row(2).unwrap(), &[10; 5]);
+
+	let mut arrow = Image::new(96, 96, 10u16);
+	arrow.draw_arrow_outline(Point2i(26, 48), Point2i(70, 48), 8.0, 0, 1,
+		|dst, pos| dst + 40 + pos.x as u16,
+		|dst, pos| dst + 20 + pos.y as u16);
+	assert_eq!(arrow.read(48, 48), Some(302), "three outline stamps followed by one fill stamp");
+	assert_eq!(arrow.read(48, 47), Some(211), "outline blends with the background");
+	assert_eq!(arrow.read(16, 48), Some(10), "pixels outside the arrow are untouched");
+
+	let mut clipped = Image::new(5, 3, 0);
+	clipped.draw_line(Point2i(-3, 0), Point2i(7, 0), 1, |_dst, pos| pos.x + pos.y * 10);
+	assert_eq!(clipped.row(0).unwrap(), &[0, 1, 2, 3, 4]);
+	assert_eq!(clipped.row(1).unwrap(), &[10, 11, 12, 13, 14]);
+	assert_eq!(clipped.row(2).unwrap(), &[0; 5]);
+}
+
+#[test]
 fn copy_with_gutter_border() {
 	// 4x4 dest initialized with 0
 	let mut dest = Image::new(4, 4, 0u8);
