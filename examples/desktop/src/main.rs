@@ -24,15 +24,13 @@ impl GlWindow {
 		use raw_window_handle::HasWindowHandle;
 
 		let template_builder = ConfigTemplateBuilder::new()
-			.with_alpha_size(8)
-			.with_multisampling(4);
+			.with_alpha_size(8);
 		let window_attributes = winit::window::WindowAttributes::default()
 			.with_title("shade examples")
 			.with_inner_size(size);
-		let config_picker = |configs: Box<dyn Iterator<Item = glutin::config::Config> + '_>| {
+		let config_picker = |mut configs: Box<dyn Iterator<Item = glutin::config::Config> + '_>| {
 			configs
-				.filter(|c| c.srgb_capable())
-				.max_by_key(|c| c.num_samples())
+				.find(|c| c.srgb_capable() && c.num_samples() == 0)
 				.expect("No GL configs found")
 		};
 		let (window, gl_config) = glutin_winit::DisplayBuilder::new()
@@ -194,6 +192,7 @@ impl demos::ShellServices for DesktopShell<'_> {
 // Application state.
 
 struct App {
+	targets: demos::Targets,
 	demo: Box<dyn demos::DemoInterface>,
 	graphics: shade::gl::GlGraphics,
 	window: GlWindow,
@@ -205,7 +204,7 @@ struct App {
 impl App {
 	fn new(event_loop: &winit::event_loop::ActiveEventLoop, size: winit::dpi::PhysicalSize<u32>, demo_id: &str, assets: &DiskAssets) -> Box<App> {
 		let window = GlWindow::new(event_loop, size);
-		let mut graphics = shade::gl::GlGraphics::new(shade::gl::GlConfig { srgb: true });
+		let mut graphics = shade::gl::GlGraphics::new();
 		let mut demo = {
 			if let Some(demo) = demos::examples::find(demo_id) {
 				(demo.create)(&mut graphics, assets)
@@ -216,9 +215,10 @@ impl App {
 			}
 		};
 		demo.resize(Vec2(size.width as i32, size.height as i32));
+		let targets = demos::Targets::default();
 		let now = time::Instant::now();
 		let shell = ShellState::new(now);
-		Box::new(App { window, graphics, demo, shell, last_frame: now, cursor: Vec2::ZERO })
+		Box::new(App { targets, window, graphics, demo, shell, last_frame: now, cursor: Vec2::ZERO })
 	}
 
 	fn request_redraw(&self) {
@@ -281,13 +281,17 @@ impl App {
 	fn draw(&mut self) {
 		let now = time::Instant::now();
 		let viewport = Bounds2!(0, 0, self.window.size.width as i32, self.window.size.height as i32);
+		self.targets.resize(&mut self.graphics, viewport);
 		let frame = demos::Frame {
+			targets: &self.targets,
+			samples: 4,
 			viewport,
 			time: now.duration_since(self.shell.start).as_secs_f64(),
 			dt: now.duration_since(self.last_frame).as_secs_f32(),
 		};
 		self.last_frame = now;
 		self.demo.draw(frame, &mut self.graphics);
+		self.targets.present(&mut self.graphics, viewport);
 	}
 
 	fn swap_buffers(&self) {

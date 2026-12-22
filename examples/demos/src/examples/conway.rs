@@ -140,11 +140,10 @@ impl Conway {
 		let src = &*self.state[self.ping];
 		let dst = &*self.state[1 - self.ping];
 		let viewport = Bounds2!(0, 0, self.field_size.x, self.field_size.y);
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport,
 			color: &[dst],
-			levels: None,
-			depth: None,
+			..Default::default()
 		});
 		let uniforms = StateUniforms { state: src };
 		self.pp.draw(g, &*self.conway_shader, shade::BlendMode::Solid, &[&uniforms]);
@@ -156,7 +155,7 @@ impl Conway {
 impl DemoInterface for Conway {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		self.step(g);
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.0, 0.0, 0.0, 1.0));
 		let uniforms = StateUniforms { state: &*self.state[self.ping] };
 		self.pp.draw(g, &*self.display_shader, shade::BlendMode::Solid, &[&uniforms]);

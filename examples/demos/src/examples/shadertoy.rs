@@ -74,7 +74,7 @@ impl ShaderToy {
 
 impl DemoInterface for ShaderToy {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		self.pp.draw(g, &*self.shadertoy, shade::BlendMode::Solid, &[&ShaderToyUniforms {
 			time: frame.time as f32,
 			aspect_ratio: frame.viewport.size().x as f32 / frame.viewport.size().y as f32,

@@ -144,7 +144,7 @@ impl ZeldaWater {
 
 impl DemoInterface for ZeldaWater {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.2, 0.5, 0.2, 1.0));
 		let uniform = Uniform {
 			time: frame.time as f32,

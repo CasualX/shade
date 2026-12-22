@@ -34,8 +34,6 @@ export function createWasmAPI(canvas, options) {
 	let decoder = new TextDecoder();
 	let encoder = new TextEncoder();
 	let gl = canvas.getContext("webgl2", options);
-	// gl.drawingBufferColorSpace = "srgb";
-	// gl.unpackColorSpace = "srgb";
 
 	function getString(ptr, len) {
 		if (ptr === 0) {
@@ -289,6 +287,19 @@ export function createWasmAPI(canvas, options) {
 			if (!memory) return;
 			const pixels = getTypedView(type, pixels_ptr, pixels_len);
 			gl.texSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels);
+		},
+		getParameterInt(pname) { return gl.getParameter(pname); },
+		createRenderbuffer() { return handles.add(gl.createRenderbuffer()); },
+		deleteRenderbuffer(buffer) { gl.deleteRenderbuffer(handles.remove(buffer)); },
+		bindRenderbuffer(target, buffer) { gl.bindRenderbuffer(target, handles.get(buffer)); },
+		renderbufferStorageMultisample(target, samples, internalformat, width, height) {
+			gl.renderbufferStorageMultisample(target, samples, internalformat, width, height);
+		},
+		framebufferRenderbuffer(target, attachment, renderbuffertarget, buffer) {
+			gl.framebufferRenderbuffer(target, attachment, renderbuffertarget, handles.get(buffer));
+		},
+		blitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter) {
+			gl.blitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
 		},
 		createFramebuffer() { return handles.add(gl.createFramebuffer()); },
 		deleteFramebuffer(framebuffer) {

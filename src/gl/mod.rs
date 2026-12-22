@@ -16,6 +16,7 @@ mod check;
 
 mod cvt;
 mod draw;
+mod framebuffer;
 mod generation;
 mod shader;
 mod texture2d;
@@ -24,18 +25,6 @@ mod objects;
 use self::cvt::*;
 use self::objects::*;
 
-#[derive(Clone, Debug)]
-pub struct GlConfig {
-	pub srgb: bool,
-}
-impl Default for GlConfig {
-	fn default() -> Self {
-		GlConfig {
-			srgb: true,
-		}
-	}
-}
-
 pub struct GlGraphics {
 	generation: u32,
 	texture2d_default: GLuint,
@@ -43,13 +32,13 @@ pub struct GlGraphics {
 	drawing: bool,
 	draw_begin: time::Instant,
 	metrics: crate::DrawMetrics,
-	/// Temporary framebuffer for immediate render passes, deleted at end().
-	immediate_fbo: Option<GLuint>,
-	config: GlConfig,
+	framebuffers: framebuffer::Framebuffers,
+	#[cfg(target_os = "android")]
+	presenter: Option<framebuffer::Presenter>,
 }
 
 impl GlGraphics {
-	pub fn new(config: GlConfig) -> Self {
+	pub fn new() -> Self {
 		let generation = generation::next();
 
 		let mut dynamic_vao = 0;
@@ -66,12 +55,10 @@ impl GlGraphics {
 		gl_check!(gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGBA8 as GLint, 1, 1, 0, gl::RGBA, gl::UNSIGNED_BYTE, color.as_ptr() as *const GLvoid));
 		gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 
-		if config.srgb {
-			gl_check!(gl::Enable(gl::FRAMEBUFFER_SRGB));
-		}
-		else {
-			gl_check!(gl::Disable(gl::FRAMEBUFFER_SRGB));
-		}
+		// Desktop GL requires this switch for sRGB attachments. OpenGL ES
+		// performs the conversion based on the attachment format by default.
+		#[cfg(not(target_os = "android"))]
+		gl_check!(gl::Enable(gl::FRAMEBUFFER_SRGB));
 
 		GlGraphics {
 			generation,
@@ -80,14 +67,18 @@ impl GlGraphics {
 			drawing: false,
 			draw_begin: time::Instant::now(),
 			metrics: Default::default(),
-			immediate_fbo: None,
-			config,
+			framebuffers: Default::default(),
+			#[cfg(target_os = "android")]
+			presenter: None,
 		}
 	}
 }
 
 impl Drop for GlGraphics {
 	fn drop(&mut self) {
+		#[cfg(target_os = "android")]
+		drop(self.presenter.take());
+		self.framebuffers.destroy();
 		gl_check!(gl::DeleteTextures(1, &self.texture2d_default));
 		gl_check!(gl::DeleteVertexArrays(1, &self.dynamic_vao));
 		generation::drop(self.generation);
@@ -96,7 +87,7 @@ impl Drop for GlGraphics {
 
 impl crate::IGraphics for GlGraphics {
 	fn begin(&mut self, args: &crate::BeginArgs) {
-		draw::begin(self, args)
+		framebuffer::begin(self, args)
 	}
 
 	fn clear(&mut self, args: &crate::ClearArgs) {
@@ -112,7 +103,11 @@ impl crate::IGraphics for GlGraphics {
 	}
 
 	fn end(&mut self) {
-		draw::end(self)
+		framebuffer::end(self)
+	}
+
+	fn present(&mut self, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
+		framebuffer::present(self, texture, viewport)
 	}
 
 	fn get_draw_metrics(&mut self, reset: bool) -> crate::DrawMetrics {

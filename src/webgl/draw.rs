@@ -19,12 +19,9 @@ fn gl_blend(blend_mode: crate::BlendMode) {
 		equation: api::types::GLenum,
 	}
 	let p = match blend_mode {
-		crate::BlendMode::Solid => GlBlend {
-			src_rgb: api::ONE,
-			dst_rgb: api::ZERO,
-			src_alpha: api::ONE,
-			dst_alpha: api::ZERO,
-			equation: api::FUNC_ADD,
+		crate::BlendMode::Solid => {
+			unsafe { api::disable(api::BLEND) };
+			return;
 		},
 		crate::BlendMode::Alpha => GlBlend {
 			src_rgb: api::SRC_ALPHA,
@@ -123,10 +120,6 @@ fn gl_scissor(scissor: &Option<cvmath::Bounds2<i32>>) {
 	else {
 		unsafe { api::disable(api::SCISSOR_TEST) };
 	}
-}
-
-fn gl_viewport(viewport: &cvmath::Bounds2<i32>) {
-	unsafe { api::viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()) };
 }
 
 fn gl_attribute_uses_integer_input(ty: GLenum) -> bool {
@@ -356,89 +349,6 @@ impl<'a> crate::UniformSetter for WebGLUniformSetter<'a> {
 	}
 }
 
-fn gl_immediate_fbo(this: &mut WebGLGraphics, color: &[&dyn crate::Texture2D], levels: Option<&[u8]>, depth: Option<&dyn crate::Texture2D>) {
-	// Create a temporary framebuffer
-	let fbo = unsafe { api::createFramebuffer() };
-	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, fbo) };
-
-	// Validate color attachments
-	assert!(color.len() <= 16, "Immediate mode framebuffer cannot have more than 16 color attachments");
-	let levels = match levels {
-		Some(levels) => {
-			assert_eq!(levels.len(), color.len(), "Immediate mode framebuffer mip levels length does not match color attachments length");
-			levels
-		},
-		None => {
-			static DEFAULT_MIPS: [u8; 16] = [0; 16];
-			&DEFAULT_MIPS[..color.len()]
-		}
-	};
-
-	// Attach color textures
-	let mut draw_buffers: [GLenum; 16] = [api::NONE; 16];
-	for (i, texture) in color.iter().enumerate() {
-		let texture = objects::texture2d(this, *texture);
-		assert!(texture.info.props.usage.has(crate::TextureUsage::COLOR_TARGET), "Texture was not created with COLOR_TARGET usage");
-		unsafe { api::framebufferTexture2D(api::FRAMEBUFFER, api::COLOR_ATTACHMENT0 + i as u32, api::TEXTURE_2D, texture.texture, levels[i] as GLint) };
-		draw_buffers[i] = api::COLOR_ATTACHMENT0 + i as u32;
-	}
-
-	// Specify which color attachments to draw to
-	if color.is_empty() {
-		let draw_none = [api::NONE as GLenum];
-		unsafe { api::drawBuffers(draw_none.len() as i32, draw_none.as_ptr()) };
-		unsafe { api::readBuffer(api::NONE) };
-	}
-	else {
-		unsafe { api::drawBuffers(color.len() as i32, draw_buffers.as_ptr()) };
-		unsafe { api::readBuffer(api::COLOR_ATTACHMENT0) };
-	}
-
-	// Attach depth texture if valid
-	if let Some(depth) = depth {
-		let depth_tex = objects::texture2d(this, depth);
-		assert!(depth_tex.info.props.usage.has(crate::TextureUsage::DEPTH_STENCIL_TARGET), "Texture was not created with DEPTH_STENCIL_TARGET usage");
-		let attachment = if depth_tex.info.format == crate::TextureFormat::Depth24Stencil8 {
-			api::DEPTH_STENCIL_ATTACHMENT
-		}
-		else {
-			api::DEPTH_ATTACHMENT
-		};
-		unsafe { api::framebufferTexture2D(api::FRAMEBUFFER, attachment, api::TEXTURE_2D, depth_tex.texture, 0) };
-	}
-
-	// Check framebuffer completeness
-	#[cfg(debug_assertions)] {
-		let status = unsafe { api::checkFramebufferStatus(api::FRAMEBUFFER) };
-		if status != api::FRAMEBUFFER_COMPLETE {
-			panic!("Immediate framebuffer is incomplete: status = 0x{:X}", status);
-		}
-	}
-
-	this.immediate_fbo = Some(fbo);
-}
-
-pub fn begin(this: &mut WebGLGraphics, args: &crate::BeginArgs) {
-	if this.drawing {
-		panic!("{}: draw call already in progress", name_of(&begin));
-	}
-
-	this.draw_begin = unsafe { api::now() };
-
-	this.drawing = true;
-
-	match args {
-		&crate::BeginArgs::BackBuffer { ref viewport } => {
-			unsafe { api::bindFramebuffer(api::FRAMEBUFFER, 0) };
-			gl_viewport(viewport);
-		}
-		&crate::BeginArgs::Immediate { ref viewport, color, levels, depth } => {
-			gl_immediate_fbo(this, color, levels, depth);
-			gl_viewport(viewport);
-		}
-	}
-}
-
 pub fn clear(this: &mut WebGLGraphics, args: &crate::ClearArgs) {
 	if !this.drawing {
 		panic!("{}: called outside of an active draw call", name_of(&clear));
@@ -572,19 +482,4 @@ pub fn indexed(this: &mut WebGLGraphics, args: &crate::DrawIndexedArgs) {
 	gl_attributes_disable(enabled_attribs);
 	unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, 0) };
 	unsafe { api::useProgram(0) };
-}
-
-pub fn end(this: &mut WebGLGraphics) {
-	let end_ms = unsafe { api::now() };
-	let elapsed_ms = (end_ms - this.draw_begin).max(0.0);
-	this.metrics.draw_duration += time::Duration::from_secs_f64(elapsed_ms / 1000.0);
-	this.drawing = false;
-
-	// Clean up immediate framebuffer if one was created
-	if let Some(fbo) = this.immediate_fbo.take() {
-		unsafe { api::deleteFramebuffer(fbo) };
-	}
-
-	// Unbind framebuffer to return to default state
-	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, 0) };
 }

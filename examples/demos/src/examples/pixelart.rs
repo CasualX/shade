@@ -249,11 +249,10 @@ impl PixelArt {
 	fn draw_scene(&mut self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {
 		self.ensure_render_texture(g, viewport);
 		let render_texture = &**self.render_texture.as_ref().expect("render texture was not created");
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport,
 			color: &[render_texture],
-			levels: None,
-			depth: None,
+			..Default::default()
 		});
 		shade::clear!(g, color: Vec4(0.08, 0.09, 0.10, 1.0));
 
@@ -390,7 +389,7 @@ impl DemoInterface for PixelArt {
 		let viewport = frame.viewport;
 		self.viewport = viewport;
 		self.draw_scene(g, viewport);
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.0, 0.0, 0.0, 1.0));
 
 		let texture = &**self.render_texture.as_ref().expect("render texture was not created");

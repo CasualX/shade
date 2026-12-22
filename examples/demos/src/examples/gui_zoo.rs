@@ -193,8 +193,7 @@ impl DemoInterface for GuiZoo {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		let viewport = frame.viewport;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: shade::cvmath::Vec4(0.105, 0.115, 0.13, 1.0));
 
 		self.state.main.set_pulse_value((self.start.elapsed().as_secs_f32().sin() * 0.5 + 0.5) * 0.35 + 0.45);

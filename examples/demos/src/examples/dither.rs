@@ -126,7 +126,7 @@ impl DemoInterface for Dither {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		let index = self.dither_index;
 		let uniforms = PostProcessDitherUniforms {
 			texture: &*self.texture,

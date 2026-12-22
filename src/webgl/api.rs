@@ -120,6 +120,13 @@ unsafe extern "C" {
 		pixels_ptr: *const u8,
 		pixels_len: usize,
 	);
+	pub fn getParameterInt(pname: types::GLenum) -> types::GLint;
+	pub fn createRenderbuffer() -> types::GLuint;
+	pub fn deleteRenderbuffer(buffer: types::GLuint);
+	pub fn bindRenderbuffer(target: types::GLenum, buffer: types::GLuint);
+	pub fn renderbufferStorageMultisample(target: types::GLenum, samples: types::GLsizei, internalformat: types::GLenum, width: types::GLsizei, height: types::GLsizei);
+	pub fn framebufferRenderbuffer(target: types::GLenum, attachment: types::GLenum, renderbuffertarget: types::GLenum, buffer: types::GLuint);
+	pub fn blitFramebuffer(src_x0: types::GLint, src_y0: types::GLint, src_x1: types::GLint, src_y1: types::GLint, dst_x0: types::GLint, dst_y0: types::GLint, dst_x1: types::GLint, dst_y1: types::GLint, mask: types::GLbitfield, filter: types::GLenum);
 	pub fn createFramebuffer() -> types::GLuint;
 	pub fn deleteFramebuffer(framebuffer: types::GLuint);
 	pub fn bindFramebuffer(target: types::GLenum, framebuffer: types::GLuint);
@@ -215,6 +222,13 @@ mod stubs {
 	pub unsafe fn texImage2D(_target: GLenum, _level: GLint, _internalformat: GLenum, _width: GLsizei, _height: GLsizei, _border: GLint, _format: GLenum, _type_: GLenum, _pixels_ptr: *const u8, _pixels_len: usize) {}
 	pub unsafe fn texSubImage2D(_target: GLenum, _level: GLint, _xoffset: GLint, _yoffset: GLint, _width: GLsizei, _height: GLsizei, _format: GLenum, _type_: GLenum, _pixels_ptr: *const u8, _pixels_len: usize) {}
 
+	pub unsafe fn getParameterInt(_pname: GLenum) -> GLint { 0 }
+	pub unsafe fn createRenderbuffer() -> GLuint { 0 }
+	pub unsafe fn deleteRenderbuffer(_buffer: GLuint) {}
+	pub unsafe fn bindRenderbuffer(_target: GLenum, _buffer: GLuint) {}
+	pub unsafe fn renderbufferStorageMultisample(_target: GLenum, _samples: GLsizei, _internalformat: GLenum, _width: GLsizei, _height: GLsizei) {}
+	pub unsafe fn framebufferRenderbuffer(_target: GLenum, _attachment: GLenum, _renderbuffertarget: GLenum, _buffer: GLuint) {}
+	pub unsafe fn blitFramebuffer(_src_x0: GLint, _src_y0: GLint, _src_x1: GLint, _src_y1: GLint, _dst_x0: GLint, _dst_y0: GLint, _dst_x1: GLint, _dst_y1: GLint, _mask: GLbitfield, _filter: GLenum) {}
 	pub unsafe fn createFramebuffer() -> GLuint { 0 }
 	pub unsafe fn deleteFramebuffer(_framebuffer: GLuint) {}
 	pub unsafe fn bindFramebuffer(_target: GLenum, _framebuffer: GLuint) {}

@@ -238,7 +238,7 @@ impl TextIntro {
 impl DemoInterface for TextIntro {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let elapsed = frame.time as f32 % LOOP_DURATION;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.01, 0.01, 0.03, 1.0), depth: 1.0);
 		let camera = self.camera(frame.viewport);
 		let mut buf = d2::TextBuffer3::new();

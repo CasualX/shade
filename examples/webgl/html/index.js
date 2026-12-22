@@ -126,13 +126,14 @@ function getCssCursor(cursor) {
 }
 
 async function startShadeDemo({ canvas, stageElement, moduleName, constructorName }) {
-	const gl = canvas.getContext('webgl2');
+	const options = { alpha: false, antialias: false, depth: false };
+	const gl = canvas.getContext('webgl2', options);
 	if (!gl) {
 		throw new Error('WebGL2 is not supported by your browser.');
 	}
 	gl.getExtension('OES_standard_derivatives');
 
-	const webgl = createWasmAPI(canvas, { colorSpace: 'srgb' });
+	const webgl = createWasmAPI(canvas, options);
 	let instance = null;
 	let openFileDialog = null;
 	const imports = {

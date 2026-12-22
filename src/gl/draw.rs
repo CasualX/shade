@@ -19,12 +19,9 @@ fn gl_blend(blend_mode: crate::BlendMode) {
 		equation: GLenum,
 	}
 	let p = match blend_mode {
-		crate::BlendMode::Solid => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ZERO,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ZERO,
-			equation: gl::FUNC_ADD,
+		crate::BlendMode::Solid => {
+			gl_check!(gl::Disable(gl::BLEND));
+			return;
 		},
 		crate::BlendMode::Alpha => GlBlend {
 			src_rgb: gl::SRC_ALPHA,
@@ -114,10 +111,6 @@ fn gl_scissor(scissor: &Option<cvmath::Bounds2<i32>>) {
 	else {
 		gl_check!(gl::Disable(gl::SCISSOR_TEST));
 	}
-}
-
-fn gl_viewport(viewport: &cvmath::Bounds2<i32>) {
-	gl_check!(gl::Viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()));
 }
 
 fn gl_attribute_uses_integer_input(ty: GLenum) -> bool {
@@ -335,85 +328,6 @@ impl<'a> crate::UniformSetter for GlUniformSetter<'a> {
 	}
 }
 
-fn gl_immediate_fbo(this: &mut GlGraphics, color: &[&dyn crate::Texture2D], levels: Option<&[u8]>, depth: Option<&dyn crate::Texture2D>) {
-	// Create a temporary framebuffer
-	let mut fbo = 0;
-	gl_check!(gl::GenFramebuffers(1, &mut fbo));
-	gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, fbo));
-
-	// Validate color attachments
-	assert!(color.len() <= 16, "Immediate mode framebuffer cannot have more than 16 color attachments");
-	let levels = match levels {
-		Some(levels) => {
-			assert_eq!(levels.len(), color.len(), "Immediate mode framebuffer mip levels length does not match color attachments length");
-			levels
-		},
-		None => {
-			static DEFAULT_MIPS: [u8; 16] = [0; 16];
-			&DEFAULT_MIPS[..color.len()]
-		}
-	};
-
-	// Attach color textures
-	let mut draw_buffers: [GLenum; 16] = [gl::NONE; 16];
-	for (i, texture) in color.iter().enumerate() {
-		let texture = objects::texture2d(this, *texture);
-		assert!(texture.info.props.usage.has(crate::TextureUsage::COLOR_TARGET), "Texture was not created with COLOR_TARGET usage");
-		gl_check!(gl::FramebufferTexture2D(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0 + i as u32, gl::TEXTURE_2D, texture.texture, levels[i] as GLint));
-		draw_buffers[i] = gl::COLOR_ATTACHMENT0 + i as u32;
-	}
-
-	// Specify which color attachments to draw to
-	if color.is_empty() {
-		let none = [gl::NONE];
-		gl_check!(gl::DrawBuffers(1, none.as_ptr()));
-		if gl::ReadBuffer::is_loaded() {
-			gl_check!(gl::ReadBuffer(gl::NONE));
-		}
-	}
-	else {
-		gl_check!(gl::DrawBuffers(color.len() as i32, draw_buffers.as_ptr()));
-	}
-
-	// Attach depth texture if valid
-	if let Some(depth) = depth {
-		let depth_tex = objects::texture2d(this, depth);
-		assert!(depth_tex.info.props.usage.has(crate::TextureUsage::DEPTH_STENCIL_TARGET), "Texture was not created with DEPTH_STENCIL_TARGET usage");
-		gl_check!(gl::FramebufferTexture2D(gl::FRAMEBUFFER, gl::DEPTH_ATTACHMENT, gl::TEXTURE_2D, depth_tex.texture, 0));
-	}
-
-	// Check framebuffer completeness
-	#[cfg(debug_assertions)] {
-		let status = gl_check!(gl::CheckFramebufferStatus(gl::FRAMEBUFFER));
-		if status != gl::FRAMEBUFFER_COMPLETE {
-			panic!("Immediate framebuffer is incomplete: status = 0x{:X}", status);
-		}
-	}
-
-	this.immediate_fbo = Some(fbo);
-}
-
-pub fn begin(this: &mut GlGraphics, args: &crate::BeginArgs) {
-	this.draw_begin = time::Instant::now();
-
-	if this.drawing {
-		panic!("{}: draw call already in progress", name_of(&begin));
-	}
-
-	this.drawing = true;
-
-	match args {
-		&crate::BeginArgs::BackBuffer { ref viewport } => {
-			gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, 0));
-			gl_viewport(viewport);
-		}
-		&crate::BeginArgs::Immediate { ref viewport, color, levels, depth } => {
-			gl_immediate_fbo(this, color, levels, depth);
-			gl_viewport(viewport);
-		}
-	}
-}
-
 pub fn clear(this: &mut GlGraphics, args: &crate::ClearArgs) {
 	if !this.drawing {
 		panic!("{}: called outside of an active draw call", name_of(&clear));
@@ -543,17 +457,4 @@ pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
 	gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, 0));
 	gl_check!(gl::BindVertexArray(0));
 	gl_check!(gl::UseProgram(0));
-}
-
-pub fn end(this: &mut GlGraphics) {
-	this.metrics.draw_duration += this.draw_begin.elapsed();
-	this.drawing = false;
-
-	// Clean up immediate framebuffer if one was created
-	if let Some(fbo) = this.immediate_fbo.take() {
-		gl_check!(gl::DeleteFramebuffers(1, &fbo));
-	}
-
-	// Unbind framebuffer to return to default state
-	gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, 0));
 }

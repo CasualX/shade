@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 mod api;
 mod draw;
+mod framebuffer;
 mod shader;
 mod texture2d;
 mod objects;
@@ -68,30 +69,17 @@ fn gl_depth_func(v: crate::Compare) -> GLenum {
 	}
 }
 
-#[derive(Clone, Debug)]
-pub struct WebGLConfig {
-	pub srgb: bool,
-}
-impl Default for WebGLConfig {
-	fn default() -> Self {
-		WebGLConfig {
-			srgb: true,
-		}
-	}
-}
-
 pub struct WebGLGraphics {
 	texture2d_default: GLuint,
-	_config: WebGLConfig,
 	drawing: bool,
 	draw_begin: f64,
 	metrics: crate::DrawMetrics,
-	/// Temporary framebuffer for immediate render passes, deleted at end().
-	immediate_fbo: Option<GLuint>,
+	framebuffers: framebuffer::Framebuffers,
+	presenter: Option<framebuffer::Presenter>,
 }
 
 impl WebGLGraphics {
-	pub fn new(config: WebGLConfig) -> Self {
+	pub fn new() -> Self {
 		let texture2d_default = unsafe { api::createTexture() };
 		unsafe { api::bindTexture(api::TEXTURE_2D, texture2d_default) };
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_WRAP_S, api::CLAMP_TO_EDGE as GLint) };
@@ -104,24 +92,25 @@ impl WebGLGraphics {
 
 		WebGLGraphics {
 			texture2d_default,
-			_config: config,
 			drawing: false,
 			draw_begin: 0.0,
 			metrics: Default::default(),
-			immediate_fbo: None,
+			framebuffers: Default::default(),
+			presenter: None,
 		}
 	}
 }
 
 impl Drop for WebGLGraphics {
 	fn drop(&mut self) {
+		self.framebuffers.destroy();
 		unsafe { api::deleteTexture(self.texture2d_default) };
 	}
 }
 
 impl crate::IGraphics for WebGLGraphics {
 	fn begin(&mut self, args: &crate::BeginArgs) {
-		draw::begin(self, args)
+		framebuffer::begin(self, args)
 	}
 
 	fn clear(&mut self, args: &crate::ClearArgs) {
@@ -137,7 +126,11 @@ impl crate::IGraphics for WebGLGraphics {
 	}
 
 	fn end(&mut self) {
-		draw::end(self)
+		framebuffer::end(self)
+	}
+
+	fn present(&mut self, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
+		framebuffer::present(self, texture, viewport)
 	}
 
 	fn get_draw_metrics(&mut self, reset: bool) -> crate::DrawMetrics {

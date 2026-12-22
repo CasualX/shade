@@ -4,9 +4,16 @@ use super::*;
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum TextureFormat {
-	// Srgb formats
+	/// sRGB color with linear alpha channel.
+	///
+	/// Sampling decodes RGB to linear. When rendering to this texture,
+	/// the GPU blends in linear and encodes RGB as sRGB before storing it.
 	#[default]
 	SRGBA8,
+	/// sRGB color.
+	///
+	/// Sampling decodes RGB to linear. When rendering to this texture,
+	/// the GPU blends in linear and encodes RGB as sRGB before storing it.
 	SRGB8,
 
 	// Linear 8-bit color formats

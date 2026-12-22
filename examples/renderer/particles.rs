@@ -227,11 +227,10 @@ impl Renderable {
 
 		self.material.positions = dst;
 
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: Bounds2i::new(Vec2i::ZERO, Vec2i(N, N)),
 			color: &[&*self.positions[dst]],
-			levels: None,
-			depth: None,
+			..Default::default()
 		});
 
 		let uniforms = UpdateUniforms {

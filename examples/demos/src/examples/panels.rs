@@ -393,7 +393,7 @@ impl DemoInterface for Panels {
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.10, 0.11, 0.13, 1.0));
 		let mut buf = d2::DrawBuilder::<d2::TexturedVertex, d2::TexturedUniform>::new();
 		buf.blend_mode = shade::BlendMode::Alpha;

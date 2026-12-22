@@ -327,7 +327,7 @@ impl DemoInterface for Mandelbrot {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
 		let aspect_ratio = viewport.width() as f32 / viewport.height() as f32;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.2, 0.5, 0.2, 1.0));
 		let view_bounds = self.stack.view(frame.time, aspect_ratio).to_bounds(aspect_ratio);
 		let uniforms = Uniforms {

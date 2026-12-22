@@ -154,7 +154,7 @@ impl DemoInterface for Text3d {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.08, 0.10, 0.12, 1.0), depth: 1.0);
 		let camera = self.camera(frame.viewport);
 		self.axes.draw(g, &*self.color3d_shader, &camera, &d3::axes::AxesInstance {

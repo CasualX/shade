@@ -90,6 +90,7 @@ impl AssetLoader for StaticAssets {
 }
 
 pub struct SharedContext {
+	targets: Targets,
 	webgl: shade::webgl::WebGLGraphics,
 	demo: Box<dyn demos::DemoInterface>,
 	screen_size: Vec2i,
@@ -101,11 +102,10 @@ pub struct SharedContext {
 impl SharedContext {
 	pub fn new(create: fn(&mut dyn shade::IGraphics, &dyn AssetLoader) -> Box<dyn demos::DemoInterface>) -> SharedContext {
 		shade::webgl::setup_panic_hook();
-		let mut webgl = shade::webgl::WebGLGraphics::new(shade::webgl::WebGLConfig {
-			srgb: false,
-		});
+		let mut webgl = shade::webgl::WebGLGraphics::new();
 		let demo = create(&mut webgl, &StaticAssets);
 		SharedContext {
+			targets: Default::default(),
 			webgl,
 			demo,
 			screen_size: Vec2::ZERO,
@@ -176,9 +176,11 @@ impl DemoContext for SharedContext {
 	fn draw(&mut self, time: f64) {
 		let viewport = Bounds2::vec(self.screen_size);
 		let dt = (time - self.last_time) as f32;
-		let frame = Frame { viewport, time, dt };
+		self.targets.resize(&mut self.webgl, viewport);
+		let frame = Frame { targets: &self.targets, samples: 4, viewport, time, dt };
 		self.last_time = time;
 		self.demo.draw(frame, &mut self.webgl);
+		self.targets.present(&mut self.webgl, viewport);
 	}
 
 	fn redraw_mode(&self) -> RedrawMode {

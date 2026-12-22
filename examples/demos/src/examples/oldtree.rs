@@ -188,7 +188,7 @@ impl DemoInterface for OldTree {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
 		if self.auto_rotate {
 			self.camera.rotate(-1.0, 0.0);

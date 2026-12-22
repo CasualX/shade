@@ -198,7 +198,7 @@ impl DemoInterface for Polygon {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.08, 0.09, 0.11, 1.0));
 		let mut cv = shade::d2::ColorBuffer::new();
 		cv.shader = Some(&*self.color_shader);

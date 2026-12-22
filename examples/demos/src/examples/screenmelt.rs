@@ -77,7 +77,7 @@ impl ScreenMelt {
 
 impl DemoInterface for ScreenMelt {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		self.pp.draw(g,
 			&*self.pp_copy_shader,
 			shade::BlendMode::Alpha,

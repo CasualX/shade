@@ -6,6 +6,9 @@ use shade::{d2, d3, gui};
 
 pub mod examples;
 
+mod targets;
+pub use targets::Targets;
+
 pub trait DemoInterface {
 	fn redraw_mode(&self) -> RedrawMode {
 		RedrawMode::Continuous
@@ -27,10 +30,18 @@ pub enum RedrawMode {
 }
 
 #[derive(Copy, Clone, Debug)]
-pub struct Frame {
+pub struct Frame<'a> {
+	pub targets: &'a Targets,
+	pub samples: u8,
 	pub viewport: Bounds2i,
 	pub time: f64,
 	pub dt: f32,
+}
+
+impl Frame<'_> {
+	pub fn begin(&self, g: &mut dyn shade::IGraphics) {
+		self.targets.begin(g, self.viewport, self.samples);
+	}
 }
 
 pub trait ShellServices {

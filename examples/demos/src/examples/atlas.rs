@@ -744,7 +744,7 @@ impl DemoInterface for AtlasViewer {
 		self.viewport = viewport;
 		let atlas_rect = self.atlas_screen_rect(viewport);
 
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.075, 0.08, 0.095, 1.0));
 		self.draw_texture(g, viewport, atlas_rect);
 		self.draw_overlays(g, viewport, atlas_rect);

@@ -75,7 +75,7 @@ fn flex_panel<const N: usize, const M: usize>(min: f32, max: f32, template: &[d2
 impl DemoInterface for Text {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.4, 0.4, 0.7, 1.0), depth: 1.0);
 
 		let mut cv = d2::TextBuffer::new();

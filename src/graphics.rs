@@ -1,24 +1,26 @@
 use super::*;
 
 /// Arguments for [begin](IGraphics::begin).
-#[non_exhaustive]
-pub enum BeginArgs<'a> {
-	/// Begin drawing on the back buffer.
-	BackBuffer {
-		/// Viewport rectangle.
-		viewport: cvmath::Bounds2<i32>,
-	},
-	/// Begin immediate mode drawing.
-	Immediate {
-		/// Viewport rectangle.
-		viewport: cvmath::Bounds2<i32>,
-		/// Color attachment.
-		color: &'a [&'a dyn Texture2D],
-		/// Optional mip levels for each color attachment.
-		levels: Option<&'a [u8]>,
-		/// Optional depth attachment.
-		depth: Option<&'a dyn Texture2D>,
-	},
+///
+/// Attachments borrowed for one render pass. Keep them alive and unchanged until
+/// [end](IGraphics::end), and do not sample an attachment while drawing to it.
+/// Supply at least one attachment. All selected mip levels must have the same size.
+#[derive(Default)]
+pub struct BeginArgs<'a> {
+	/// Viewport in pixels.
+	pub viewport: cvmath::Bounds2<i32>,
+	/// Destination color textures, in fragment output order.
+	pub color: &'a [&'a dyn Texture2D],
+	/// Mip level for each color attachment. Defaults to level zero.
+	pub levels: Option<&'a [u8]>,
+	/// Optional depth or depth/stencil texture (level zero).
+	pub depth: Option<&'a dyn Texture2D>,
+	/// 0 or 1 draws directly, preserving existing contents. Higher values request
+	/// transient multisampled storage. The device may round the sample count up
+	/// or cap it at its maximum. Clear or fully overwrite the attachments in
+	/// this pass. [end](IGraphics::end) resolves each whole image, including
+	/// depth and stencil, even when the viewport covers only part of it.
+	pub samples: u8,
 }
 
 /// Arguments for [clear](IGraphics::clear).
@@ -175,8 +177,17 @@ pub trait IGraphics {
 	fn draw(&mut self, args: &DrawArgs);
 	/// Draw indexed primitives.
 	fn draw_indexed(&mut self, args: &DrawIndexedArgs);
-	/// End drawing.
+	/// End drawing and resolve multisampled attachments.
 	fn end(&mut self);
+	/// Present a completed color texture, scaling to the destination viewport.
+	///
+	/// Requires SAMPLED and COLOR_TARGET usage.
+	/// Call outside a pass, before swapping window buffers.
+	/// Use a single-sample surface.
+	///
+	/// Desktop GL expects an sRGB window. WebGL and Android present opaque
+	/// display-encoded RGB to the standard canvas or EGL surface.
+	fn present(&mut self, texture: &dyn Texture2D, viewport: cvmath::Bounds2<i32>);
 	/// Get drawing statistics.
 	fn get_draw_metrics(&mut self, reset: bool) -> DrawMetrics;
 
@@ -200,7 +211,7 @@ pub trait IGraphics {
 	/// - `#define VERTEX_SHADER` for vertex shader compilation.
 	/// - `#define FRAGMENT_SHADER` for fragment shader compilation.
 	/// - `#define VARYING in|out` for varying qualifier, depending on the shader kind.
-	/// - `#define GLSL_CORE` for desktop OpenGL and `#define GLSL_ES` for WebGL, depending on the graphics backend.
+	/// - `#define GLSL_CORE` for desktop OpenGL and `#define GLSL_ES` for WebGL and OpenGL ES.
 	fn shader_compile(&mut self, interface: &mut dyn IShaderInterface, name: &str, defines: &[ShaderDefine<'_>]) -> Box<dyn ShaderProgram>;
 
 	/// Creates a 2D texture.

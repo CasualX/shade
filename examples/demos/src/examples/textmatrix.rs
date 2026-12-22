@@ -200,7 +200,7 @@ impl DemoInterface for TextMatrix {
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let time = frame.time as f32;
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.0, 0.008, 0.003, 1.0), depth: 1.0);
 
 		let camera = self.camera(frame.viewport, time);

@@ -5,6 +5,8 @@ use std::num::NonZeroU32;
 use glutin::prelude::*;
 use shade::cvmath::*;
 
+#[path = "../demos/src/targets.rs"]
+mod targets;
 mod bunny;
 mod colortree;
 mod cube;
@@ -53,6 +55,7 @@ fn animate_light_pos(t: f32) -> Vec3f {
 }
 
 struct RendererDemo {
+	targets: targets::Targets,
 	epoch: time::Instant,
 	camera: shade::d3::ArcballCamera,
 	shadow_map: Box<dyn shade::Texture2D>,
@@ -109,6 +112,7 @@ impl RendererDemo {
 		let particles = particles::Renderable::create(g);
 
 		RendererDemo {
+			targets: Default::default(),
 			epoch,
 			camera,
 			shadow_map,
@@ -162,11 +166,11 @@ impl RendererDemo {
 
 		// Render shadow map
 		let shadow_viewport = Bounds2::vec(Vec2::dup(SHADOW_MAP_SIZE));
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: shadow_viewport,
 			color: &[],
-			levels: None,
 			depth: Some(&*self.shadow_map),
+			..Default::default()
 		});
 
 		// Light camera setup
@@ -197,7 +201,8 @@ impl RendererDemo {
 		g.end();
 
 		// Render the frame
-		g.begin(&shade::BeginArgs::BackBuffer { viewport });
+		self.targets.resize(g, viewport);
+		self.targets.begin(g, viewport, 4);
 
 		// Clear the screen
 		shade::clear!(g, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
@@ -248,6 +253,7 @@ impl RendererDemo {
 
 		// Finish the frame
 		g.end();
+		self.targets.present(g, viewport);
 	}
 }
 
@@ -308,16 +314,14 @@ impl GlWindow {
 		use raw_window_handle::HasWindowHandle;
 
 		let template_builder = ConfigTemplateBuilder::new()
-			.with_alpha_size(8)
-			.with_multisampling(4);
+			.with_alpha_size(8);
 
 		let window_attributes = winit::window::WindowAttributes::default()
 			.with_inner_size(size);
 
-		let config_picker = |configs: Box<dyn Iterator<Item = glutin::config::Config> + '_>| {
+		let config_picker = |mut configs: Box<dyn Iterator<Item = glutin::config::Config> + '_>| {
 			configs
-				.filter(|c| c.srgb_capable())
-				.max_by_key(|c| c.num_samples())
+				.find(|c| c.srgb_capable() && c.num_samples() == 0)
 				.expect("No GL configs found")
 		};
 		let (window, gl_config) = glutin_winit::DisplayBuilder::new()
@@ -379,7 +383,7 @@ struct App {
 impl App {
 	fn new(event_loop: &winit::event_loop::ActiveEventLoop, size: winit::dpi::PhysicalSize<u32>) -> Box<App> {
 		let window = GlWindow::new(event_loop, size);
-		let mut opengl = shade::gl::GlGraphics::new(shade::gl::GlConfig { srgb: true });
+		let mut opengl = shade::gl::GlGraphics::new();
 		let demo = RendererDemo::create(&mut opengl);
 		Box::new(App { window, opengl, demo })
 	}

@@ -9,11 +9,7 @@ VARYING vec4 v_color;
 VARYING vec4 v_outline;
 
 vec3 srgbToLinear(vec3 c) {
-	#ifdef GLSL_CORE
-		return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-	#else
-		return c;
-	#endif
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
 vec4 srgbToLinear(vec4 c) {

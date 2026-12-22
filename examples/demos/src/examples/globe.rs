@@ -216,7 +216,7 @@ impl DemoInterface for Globe {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		g.begin(&shade::BeginArgs::BackBuffer { viewport: frame.viewport });
+		frame.begin(g);
 		shade::clear!(g, color: Vec4(0.05, 0.05, 0.1, 1.0), depth: 1.0);
 		if self.auto_rotate {
 			let speed = frame.dt * 100.0;
