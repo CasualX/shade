@@ -112,7 +112,7 @@ impl RendererDemo {
 		let parallax = parallax::Renderable::create(g);
 		let globe = globe::Renderable::create(g);
 		let grass = grass::Renderable::create(g);
-		let particles = particles::Renderable::create(g);
+		let particles = particles::Renderable::create(g, camera.position());
 
 		RendererDemo {
 			targets: Default::default(),
@@ -137,7 +137,7 @@ impl RendererDemo {
 		let globals = Globals { time };
 
 		self.cube.update(&globals);
-		self.particles.update_positions(g, &globals);
+		self.particles.update_positions(g, &globals, self.camera.position());
 
 		let renderables = [
 			&self.cube as &dyn IRenderable,
@@ -415,6 +415,7 @@ fn main() {
 	#[allow(deprecated)]
 	let _ = event_loop.run(move |event, event_loop| {
 		use winit::event::{ElementState, Event, MouseButton, WindowEvent};
+		use winit::keyboard::{KeyCode, PhysicalKey};
 
 		match event {
 			Event::Resumed => {
@@ -423,6 +424,13 @@ fn main() {
 				}
 			}
 			Event::WindowEvent { event, .. } => match event {
+				WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
+					if let Some(app) = app.as_deref_mut() {
+						if event.physical_key == PhysicalKey::Code(KeyCode::KeyR) {
+							app.demo.particles.next_effect();
+						}
+					}
+				}
 				WindowEvent::Resized(new_size) => {
 					if let Some(app) = app.as_deref_mut() {
 						app.window.resize(new_size);
