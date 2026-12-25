@@ -157,12 +157,22 @@ pub struct DrawMetrics {
 	pub draw_duration: time::Duration,
 	/// Number of `draw()` and `draw_indexed()` calls.
 	pub draw_call_count: u32,
-	/// Number of vertices drawn.
+	/// Number of vertex references submitted across all instances.
+	/// Indexed draws count each index, including repeated indices.
 	pub vertex_count: u32,
 	/// Number of bytes uploaded to the GPU.
 	pub bytes_uploaded: usize,
 	/// Number of bytes downloaded from the GPU.
 	pub bytes_downloaded: usize,
+}
+
+impl DrawMetrics {
+	#[inline]
+	pub(crate) fn record_draw(&mut self, count: u32, instances: i32) {
+		let copies = if instances < 0 { 1 } else { instances as u32 };
+		self.draw_call_count += 1;
+		self.vertex_count = self.vertex_count.wrapping_add(count.wrapping_mul(copies));
+	}
 }
 
 /// Graphics interface.

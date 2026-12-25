@@ -382,9 +382,6 @@ pub fn clear(this: &mut WebGLGraphics, args: &crate::ClearArgs) {
 }
 
 pub fn arrays(this: &mut WebGLGraphics, args: &crate::DrawArgs) {
-	this.metrics.draw_call_count += 1;
-	this.metrics.vertex_count = u32::wrapping_add(this.metrics.vertex_count, args.vertex_end - args.vertex_start);
-
 	if !this.drawing {
 		panic!("{}: called outside of an active draw call", name_of(&clear));
 	}
@@ -395,6 +392,7 @@ pub fn arrays(this: &mut WebGLGraphics, args: &crate::DrawArgs) {
 	let shader = objects::shader_program(args.shader);
 
 	assert!(args.vertex_end >= args.vertex_start, "{}: vertex_end ({}) < vertex_start ({})", name_of(&arrays), args.vertex_end, args.vertex_start);
+	this.metrics.record_draw(args.vertex_end - args.vertex_start, args.instances);
 	if args.vertex_start == args.vertex_end {
 		return;
 	}
@@ -429,9 +427,6 @@ pub fn arrays(this: &mut WebGLGraphics, args: &crate::DrawArgs) {
 }
 
 pub fn indexed(this: &mut WebGLGraphics, args: &crate::DrawIndexedArgs) {
-	this.metrics.draw_call_count += 1;
-	this.metrics.vertex_count = u32::wrapping_add(this.metrics.vertex_count, args.index_end - args.index_start);
-
 	if !this.drawing {
 		panic!("{}: called outside of an active draw call", name_of(&clear));
 	}
@@ -443,6 +438,7 @@ pub fn indexed(this: &mut WebGLGraphics, args: &crate::DrawIndexedArgs) {
 	let shader = objects::shader_program(args.shader);
 
 	assert!(args.index_end >= args.index_start, "{}: index_end ({}) < index_start ({})", name_of(&indexed), args.index_end, args.index_start);
+	this.metrics.record_draw(args.index_end - args.index_start, args.instances);
 	if args.index_start == args.index_end {
 		return;
 	}
