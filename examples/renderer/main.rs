@@ -5,12 +5,12 @@ use std::num::NonZeroU32;
 use glutin::prelude::*;
 use shade::cvmath::*;
 
-#[path = "../demos/src/targets.rs"]
 mod targets;
 mod bunny;
 mod colortree;
 mod cube;
 mod globe;
+mod grass;
 mod oldtree;
 mod parallax;
 mod particles;
@@ -29,6 +29,7 @@ struct Light<'a> {
 impl<'a> shade::UniformVisitor for Light<'a> {
 	fn visit(&self, set: &mut dyn shade::UniformSetter) {
 		set.value("u_lightPos", &self.light_pos);
+		set.value("u_lightViewProjMatrix", &self.light_view_proj);
 		set.value("u_shadowMap", self.shadow_map);
 	}
 }
@@ -68,6 +69,7 @@ struct RendererDemo {
 	oldtree: oldtree::Renderable,
 	parallax: parallax::Renderable,
 	globe: globe::Renderable,
+	grass: grass::Renderable,
 	particles: particles::Renderable,
 	color3d_shader: Box<dyn shade::ShaderProgram>,
 }
@@ -109,6 +111,7 @@ impl RendererDemo {
 		let oldtree = oldtree::Renderable::create(g);
 		let parallax = parallax::Renderable::create(g);
 		let globe = globe::Renderable::create(g);
+		let grass = grass::Renderable::create(g);
 		let particles = particles::Renderable::create(g);
 
 		RendererDemo {
@@ -124,6 +127,7 @@ impl RendererDemo {
 			oldtree,
 			parallax,
 			globe,
+			grass,
 			particles,
 			color3d_shader,
 		}
@@ -142,6 +146,7 @@ impl RendererDemo {
 			&self.oldtree as &dyn IRenderable,
 			&self.parallax as &dyn IRenderable,
 			&self.globe as &dyn IRenderable,
+			&self.grass as &dyn IRenderable,
 			&self.particles as &dyn IRenderable,
 		];
 
