@@ -1,29 +1,14 @@
 use crate::*;
 
-#[derive(Copy, Clone, Default, dataview::Pod)]
-#[repr(C)]
-struct TriangleVertex {
-	position: Vec2f,
-	color: [u8; 4],
-}
-
-unsafe impl shade::TVertex for TriangleVertex {
-	const LAYOUT: &'static shade::VertexLayout = &shade::VertexLayout {
-		size: mem::size_of::<TriangleVertex>() as u16,
-		alignment: mem::align_of::<TriangleVertex>() as u16,
-		attributes: &[
-			shade::VertexAttribute {
-				name: "aPos",
-				format: shade::VertexAttributeFormat::F32v2,
-				offset: dataview::offset_of!(TriangleVertex.position) as u16,
-			},
-			shade::VertexAttribute {
-				name: "aColor",
-				format: shade::VertexAttributeFormat::U8Normv4,
-				offset: dataview::offset_of!(TriangleVertex.color) as u16,
-			},
-		],
-	};
+shade::TVertex! {
+	#[derive(Copy, Clone, Default, dataview::Pod)]
+	#[repr(C)]
+	struct TriangleVertex {
+		#[attrib(name = "aPos")]
+		position: Vec2f,
+		#[attrib(name = "aColor", normalized)]
+		color: [u8; 4],
+	}
 }
 
 const PROGRAM: &str = r#"

@@ -158,9 +158,9 @@ fn gl_attributes(shader: &WebGLShaderProgram, data: &[crate::DrawVertexBuffer<'_
 				crate::VertexAttributeType::I8 => api::BYTE,
 				crate::VertexAttributeType::U8 => api::UNSIGNED_BYTE,
 			};
-			let normalized = if attr.format.normalized() { api::TRUE } else { api::FALSE };
+			let normalized = if attr.format.is_normalized() { api::TRUE } else { api::FALSE };
 			if gl_attribute_uses_integer_input(attrib.ty) {
-				debug_assert!(!attr.format.normalized(), "Integer shader attribute {} cannot use normalized vertex format {:?}", attr.name, attr.format);
+				debug_assert!(!attr.format.is_normalized(), "Integer shader attribute {} cannot use normalized vertex format {:?}", attr.name, attr.format);
 				unsafe { api::vertexAttribIPointer(attrib.location, size, type_, layout.size as GLsizei, attr.offset as GLintptr) };
 			}
 			else {

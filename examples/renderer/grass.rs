@@ -1,4 +1,3 @@
-use std::mem;
 use cvmath::*;
 use shade::d3::ColorVertex3;
 
@@ -63,26 +62,19 @@ const BLADE: [ColorVertex3; 7] = [
 ];
 const INDICES: [u16; 15] = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6];
 
-#[derive(Copy, Clone, Default, dataview::Pod)]
-#[repr(C)]
-struct BladeInstance {
-	root: Vec2f,
-	direction: Vec2f,
-	height: f32,
-	tint: f32,
-}
-
-unsafe impl shade::TVertex for BladeInstance {
-	const LAYOUT: &'static shade::VertexLayout = &shade::VertexLayout {
-		size: mem::size_of::<Self>() as u16,
-		alignment: mem::align_of::<Self>() as u16,
-		attributes: &[
-			shade::VertexAttribute::with::<Vec2f>("a_root", mem::offset_of!(Self, root)),
-			shade::VertexAttribute::with::<Vec2f>("a_direction", mem::offset_of!(Self, direction)),
-			shade::VertexAttribute::with::<f32>("a_height", mem::offset_of!(Self, height)),
-			shade::VertexAttribute::with::<f32>("a_tint", mem::offset_of!(Self, tint)),
-		],
-	};
+shade::TVertex! {
+	#[derive(Copy, Clone, Default, dataview::Pod)]
+	#[repr(C)]
+	struct BladeInstance {
+		#[attrib(name = "a_root")]
+		root: Vec2f,
+		#[attrib(name = "a_direction")]
+		direction: Vec2f,
+		#[attrib(name = "a_height")]
+		height: f32,
+		#[attrib(name = "a_tint")]
+		tint: f32,
+	}
 }
 
 const MAX_HEIGHT: f32 = 2.5;

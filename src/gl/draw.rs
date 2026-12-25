@@ -139,7 +139,7 @@ fn gl_attributes(shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>])
 			gl_check!(gl::EnableVertexAttribArray(attrib.location));
 
 			let size = attr.format.size() as GLint;
-			let normalized = if attr.format.normalized() { gl::TRUE } else { gl::FALSE };
+			let normalized = if attr.format.is_normalized() { gl::TRUE } else { gl::FALSE };
 			let type_ = match attr.format.ty() {
 				crate::VertexAttributeType::F32 => gl::FLOAT,
 				crate::VertexAttributeType::F64 => gl::FLOAT,
@@ -152,7 +152,7 @@ fn gl_attributes(shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>])
 			};
 			let ptr = attr.offset as usize as *const GLvoid;
 			if gl_attribute_uses_integer_input(attrib.ty) {
-				debug_assert!(!attr.format.normalized(), "Integer shader attribute {} cannot use normalized vertex format {:?}", attr.name, attr.format);
+				debug_assert!(!attr.format.is_normalized(), "Integer shader attribute {} cannot use normalized vertex format {:?}", attr.name, attr.format);
 				gl_check!(gl::VertexAttribIPointer(attrib.location, size, type_, layout.size as i32, ptr));
 			}
 			else {

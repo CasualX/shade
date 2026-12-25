@@ -4,6 +4,124 @@ pub unsafe trait TVertex: Copy + Default + dataview::Pod {
 	const LAYOUT: &'static VertexLayout;
 }
 
+/// Declares a vertex or instance struct and implements [`TVertex`](trait@TVertex) for it.
+///
+/// Each field requires one `#[attrib(name = "attribute")]`.
+///
+/// The `normalized` flag uses a normalized attribute format if available.
+///
+/// ```
+/// shade::TVertex! {
+/// 	#[derive(Copy, Clone, Default, dataview::Pod)]
+/// 	#[repr(C)]
+/// 	pub struct Vertex {
+/// 		#[attrib(name = "a_pos")]
+/// 		pub position: [f32; 2],
+/// 		#[attrib(name = "a_color", normalized)]
+/// 		pub color: [u8; 4],
+/// 	}
+/// }
+///
+/// let layout = <Vertex as shade::TVertex>::LAYOUT;
+/// assert_eq!(layout.size, 12);
+/// assert_eq!(layout.alignment, 4);
+/// assert_eq!(layout.attributes[0].format, shade::VertexAttributeFormat::F32v2);
+/// assert_eq!(layout.attributes[1].name, "a_color");
+/// assert_eq!(layout.attributes[1].format, shade::VertexAttributeFormat::U8Normv4);
+/// assert_eq!(layout.attributes[1].offset, 8);
+/// ```
+///
+/// Omitting the shader attribute name is a compile-time error.
+///
+/// ```compile_fail
+/// shade::TVertex! {
+/// 	#[derive(Copy, Clone, Default, dataview::Pod)]
+/// 	#[repr(C)]
+/// 	struct Vertex {
+/// 		position: [f32; 2],
+/// 	}
+/// }
+/// ```
+#[macro_export]
+macro_rules! TVertex {
+	// RFC 3697 (macro_attr). Place #[shade::TVertex] before #[derive(...)]
+	// so the wrapper can strip #[attrib] from fields before derives run.
+	// attr() ($($input:tt)*) => {
+	// 	$crate::TVertex! { $($input)* }
+	// };
+
+	// RFC 3698 (macro_derive). Enable once declarative derives can register
+	// #[attrib] as a helper attribute. Rust already emits the struct for derives.
+	// derive() ($(#$attr:tt)* $vis:vis struct $name:ident { $($fields:tt)* }) => {
+	// 	$crate::TVertex!(@fields [$name []] [] [] $($fields)* ,);
+	// };
+
+	// Forward attribute tokens intact so dataview::Pod can match #[repr(C)].
+	($(#$attr:tt)* $vis:vis struct $name:ident { $($fields:tt)* }) => {
+		$crate::TVertex!(@fields [$name [$(#$attr)* $vis struct $name]] [] [] $($fields)* ,);
+	};
+	(@struct [] $body:tt) => {};
+	(@struct [$($head:tt)+] $body:tt) => { $($head)+ $body };
+
+	// Collect the shader name separately and keep all other field attributes in order.
+	(@fields $head:tt $done:tt [] #[attrib(name = $label:literal $(,)?)] $($rest:tt)*) => {
+		$crate::TVertex!(@fields $head $done [$label] $($rest)*);
+	};
+	(@fields $head:tt $done:tt [] #[attrib(name = $label:literal, normalized $(,)?)] $($rest:tt)*) => {
+		$crate::TVertex!(@fields $head $done [$label normalized] $($rest)*);
+	};
+	(@fields $head:tt $done:tt [] #[attrib(normalized, name = $label:literal $(,)?)] $($rest:tt)*) => {
+		$crate::TVertex!(@fields $head $done [$label normalized] $($rest)*);
+	};
+	(@fields $head:tt $done:tt [$label:literal $($modifier:ident)?] #[attrib $($args:tt)*] $($rest:tt)*) => {
+		compile_error!("duplicate #[attrib] attribute on vertex field");
+	};
+	(@fields $head:tt $done:tt [] #[attrib $($args:tt)*] $($rest:tt)*) => {
+		compile_error!("expected #[attrib(name = \"...\")] or #[attrib(name = \"...\", normalized)] on vertex field");
+	};
+	(@fields $head:tt [$($done:tt)*] $label:tt #$attr:tt $($rest:tt)*) => {
+		$crate::TVertex!(@fields $head [$($done)* #$attr] $label $($rest)*);
+	};
+	(@fields $head:tt $done:tt [] $vis:vis $field:ident: $ty:ty, $($rest:tt)*) => {
+		compile_error!(concat!("missing #[attrib(name = \"...\")] on field `", stringify!($field), "`"));
+	};
+	(@fields $head:tt [$($done:tt)*] [$label:literal $($modifier:ident)?] $vis:vis $field:ident: $ty:ty, $($rest:tt)*) => {
+		$crate::TVertex!(@fields $head [$($done)* $vis $field: $ty => $label $($modifier)?,] [] $($rest)*);
+	};
+
+	(@fields [$name:ident $declaration:tt]
+		[
+			$(
+				$(#$field_attr:tt)*
+				$field_vis:vis $field:ident: $ty:ty => $shader_name:literal $($modifier:ident)?,
+			)+
+		] [] $(,)?
+	) => {
+		$crate::TVertex!(@struct $declaration {
+			$(
+				$(#$field_attr)*
+				$field_vis $field: $ty,
+			)+
+		});
+
+		unsafe impl $crate::TVertex for $name {
+			const LAYOUT: &'static $crate::VertexLayout = {
+				assert!(::core::mem::size_of::<Self>() <= u16::MAX as usize, "Vertex size exceeds u16");
+				&$crate::VertexLayout {
+					size: ::core::mem::size_of::<Self>() as u16,
+					alignment: ::core::mem::align_of::<Self>() as u16,
+					attributes: &[
+						$(
+							$crate::VertexAttribute::with::<$ty>($shader_name, ::core::mem::offset_of!(Self, $field))
+								$(.$modifier())?,
+						)+
+					],
+				}
+			};
+		}
+	};
+}
+
 /// Common attributes for 2D vertices.
 pub trait TVertex2: TVertex {
 	fn position(&self) -> cvmath::Vec2f;
@@ -194,8 +312,33 @@ impl VertexAttributeFormat {
 	}
 	/// Returns `true` if the vertex attribute format is normalized.
 	#[inline]
-	pub const fn normalized(self) -> bool {
+	pub const fn is_normalized(self) -> bool {
 		self as usize >= VertexAttributeFormat::I16Norm as usize
+	}
+	/// Returns the normalized variant for 8- and 16-bit integer components.
+	///
+	/// All other formats, including already normalized formats, are unchanged.
+	#[inline]
+	pub const fn normalized(self) -> VertexAttributeFormat {
+		match self {
+			Self::I16 => Self::I16Norm,
+			Self::I16v2 => Self::I16Normv2,
+			Self::I16v3 => Self::I16Normv3,
+			Self::I16v4 => Self::I16Normv4,
+			Self::U16 => Self::U16Norm,
+			Self::U16v2 => Self::U16Normv2,
+			Self::U16v3 => Self::U16Normv3,
+			Self::U16v4 => Self::U16Normv4,
+			Self::I8 => Self::I8Norm,
+			Self::I8v2 => Self::I8Normv2,
+			Self::I8v3 => Self::I8Normv3,
+			Self::I8v4 => Self::I8Normv4,
+			Self::U8 => Self::U8Norm,
+			Self::U8v2 => Self::U8Normv2,
+			Self::U8v3 => Self::U8Normv3,
+			Self::U8v4 => Self::U8Normv4,
+			_ => self,
+		}
 	}
 }
 
@@ -277,6 +420,13 @@ impl VertexAttribute {
 			format: T::FORMAT,
 			offset: offset as u16,
 		}
+	}
+
+	/// Applies [`VertexAttributeFormat::normalized`] to this attribute's format.
+	#[inline]
+	pub const fn normalized(self) -> VertexAttribute {
+		let format = self.format.normalized();
+		VertexAttribute { format, ..self }
 	}
 }
 
