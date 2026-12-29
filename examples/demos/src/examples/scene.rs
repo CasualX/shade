@@ -126,8 +126,8 @@ impl DemoInterface for Scene {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
 		let curtime = frame.time as f32;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.2, 0.2, 0.5, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.2, 0.2, 0.5, 1.0), depth: 1.0);
 		let aspect_ratio = viewport.width() as f32 / viewport.height() as f32;
 		let projection = Mat4::perspective(Angle::deg(45.0), aspect_ratio, 0.1, 1000.0, (Hand::RH, Clip::NO));
 		let view = {
@@ -151,8 +151,7 @@ impl DemoInterface for Scene {
 		floor_thing(&mut cv, 1, 1, &DROP);
 		floor_thing(&mut cv, 2, 0, &DROP);
 		floor_thing(&mut cv, 1, 0, &BEAR);
-		cv.draw(g);
-		g.end();
+		cv.draw(&mut pass);
 	}
 }
 

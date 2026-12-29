@@ -116,7 +116,7 @@ impl GlobeRenderable {
 		GlobeRenderable { mesh, instance, material }
 	}
 
-	fn draw(&self, g: &mut dyn shade::IGraphics, camera: &shade::d3::Camera) {
+	fn draw(&self, g: &mut shade::RenderPass<'_>, camera: &shade::d3::Camera) {
 		g.draw(&shade::DrawArgs {
 			scissor: None,
 			blend_mode: shade::BlendMode::Solid,
@@ -216,14 +216,13 @@ impl DemoInterface for Globe {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.05, 0.05, 0.1, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.05, 0.05, 0.1, 1.0), depth: 1.0);
 		if self.auto_rotate {
 			let speed = frame.dt * 100.0;
 			self.camera.rotate(-speed, 0.0);
 		}
 		let camera = self.camera(frame.viewport);
-		self.globe.draw(g, &camera);
-		g.end();
+		self.globe.draw(&mut pass, &camera);
 	}
 }

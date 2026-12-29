@@ -144,8 +144,8 @@ impl ZeldaWater {
 
 impl DemoInterface for ZeldaWater {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.2, 0.5, 0.2, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.2, 0.5, 0.2, 1.0));
 		let uniform = Uniform {
 			time: frame.time as f32,
 			texture: &*self.texture,
@@ -154,7 +154,7 @@ impl DemoInterface for ZeldaWater {
 			wavehighlight: Vec3f(0.5, 0.8, 1.0),
 			waveshadow: Vec3f(0.1, 0.2, 0.3),
 		};
-		g.draw_indexed(&shade::DrawIndexedArgs {
+		pass.draw_indexed(&shade::DrawIndexedArgs {
 			scissor: None,
 			blend_mode: shade::BlendMode::Solid,
 			depth_test: None,
@@ -172,6 +172,5 @@ impl DemoInterface for ZeldaWater {
 			index_end: 6,
 			instances: -1,
 		});
-		g.end();
 	}
 }

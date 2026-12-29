@@ -393,8 +393,8 @@ impl DemoInterface for Panels {
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.10, 0.11, 0.13, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.10, 0.11, 0.13, 1.0));
 		let mut buf = d2::DrawBuilder::<d2::TexturedVertex, d2::TexturedUniform>::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.cull_mode = None;
@@ -407,7 +407,7 @@ impl DemoInterface for Panels {
 			let pos_y = flex_panel(panel.bounds.top() as f32, panel.bounds.bottom() as f32, panel.template_y);
 			buf.panel_rect(&template_vertex, panel.uv_x, panel.uv_y, &pos_x, &pos_y);
 		}
-		buf.draw(g);
+		buf.draw(&mut pass);
 
 		if let Some(panel) = self.panels.last() {
 			let mut buf = d2::DrawBuilder::<d2::ColorVertex, d2::ColorUniform>::new();
@@ -427,8 +427,7 @@ impl DemoInterface for Panels {
 			for y in pos_y {
 				buf.draw_line(&pen, Point2(panel.bounds.left() as f32, y), Point2(panel.bounds.right() as f32, y));
 			}
-			buf.draw(g);
+			buf.draw(&mut pass);
 		}
-		g.end();
 	}
 }

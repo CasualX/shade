@@ -42,7 +42,7 @@ impl Text3d {
 		d3::Camera { viewport, aspect_ratio, position, near, far, view, projection, view_proj, inv_view_proj, clip }
 	}
 
-	fn draw_text(&self, g: &mut dyn shade::IGraphics, camera: &d3::Camera) {
+	fn draw_text(&self, g: &mut shade::RenderPass<'_>, camera: &d3::Camera) {
 		let mut buf = d2::TextBuffer3::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.depth_test = Some(shade::Compare::LessEqual);
@@ -123,7 +123,7 @@ impl Text3d {
 		}
 	}
 
-	fn add_text_plane<'a>(&'a self, g: &mut dyn shade::IGraphics, buf: &mut d2::TextBuffer3<'a>, text: &str, scale: f32, plane: Transform3f, scribe: &d2::Scribe) {
+	fn add_text_plane<'a>(&'a self, g: &mut shade::RenderPass<'_>, buf: &mut d2::TextBuffer3<'a>, text: &str, scale: f32, plane: Transform3f, scribe: &d2::Scribe) {
 		buf.uniform.plane_transform = plane;
 		buf.uniform.text.transform = Transform2f::compose(Vec2f(scale, 0.0), Vec2f(0.0, -scale), Vec2f::ZERO);
 		let bounds = Bounds2f::point(Vec2f::ZERO, Vec2f::ZERO);
@@ -154,14 +154,13 @@ impl DemoInterface for Text3d {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.08, 0.10, 0.12, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.08, 0.10, 0.12, 1.0), depth: 1.0);
 		let camera = self.camera(frame.viewport);
-		self.axes.draw(g, &*self.color3d_shader, &camera, &d3::axes::AxesInstance {
+		self.axes.draw(&mut pass, &*self.color3d_shader, &camera, &d3::axes::AxesInstance {
 			local: Transform3f::scaling(Vec3f::dup(3.0)),
 			depth_test: Some(shade::Compare::LessEqual),
 		});
-		self.draw_text(g, &camera);
-		g.end();
+		self.draw_text(&mut pass, &camera);
 	}
 }

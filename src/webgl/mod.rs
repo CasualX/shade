@@ -108,25 +108,33 @@ impl Drop for WebGLGraphics {
 	}
 }
 
-impl crate::IGraphics for WebGLGraphics {
-	fn begin(&mut self, args: &crate::BeginArgs) {
-		framebuffer::begin(self, args)
-	}
-
+impl crate::IRenderPass for WebGLGraphics {
+	#[inline]
 	fn clear(&mut self, args: &crate::ClearArgs) {
 		draw::clear(self, args)
 	}
 
+	#[inline]
 	fn draw(&mut self, args: &crate::DrawArgs) {
 		draw::arrays(self, args)
 	}
 
+	#[inline]
 	fn draw_indexed(&mut self, args: &crate::DrawIndexedArgs) {
 		draw::indexed(self, args)
 	}
 
+	#[inline]
 	fn end(&mut self) {
 		framebuffer::end(self)
+	}
+}
+
+impl crate::IGraphics for WebGLGraphics {
+	#[inline]
+	fn begin<'a>(&'a mut self, args: &crate::BeginArgs<'_, 'a>) -> crate::RenderPass<'a> {
+		framebuffer::begin(self, args);
+		crate::RenderPass { inner: self }
 	}
 
 	fn present(&mut self, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {

@@ -77,19 +77,18 @@ impl ScreenMelt {
 
 impl DemoInterface for ScreenMelt {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		self.pp.draw(g,
+		let mut pass = frame.begin(g);
+		self.pp.draw(&mut pass,
 			&*self.pp_copy_shader,
 			shade::BlendMode::Alpha,
 			&[&shade::shaders::PostProcessCopyUniforms {
 				texture: &*self.gameplay_texture,
 			}],
 		);
-		self.pp.draw(g, &*self.pp_melt_shader, shade::BlendMode::Alpha, &[&PostProcessMeltUniforms {
+		self.pp.draw(&mut pass, &*self.pp_melt_shader, shade::BlendMode::Alpha, &[&PostProcessMeltUniforms {
 			scene: &*self.main_menu_texture,
 			delays: &*self.delay_texture,
 			time: (frame.time as f32 - 2.0) * 2.0,
 		}]);
-		g.end();
 	}
 }

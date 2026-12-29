@@ -74,9 +74,9 @@ impl DemoInterface for Triangle {
 	fn input(&mut self, _input: crate::Input, _g: &mut dyn shade::IGraphics, _shell: &mut dyn ShellServices) {}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.2, 0.5, 0.2, 1.0));
-		g.draw(&shade::DrawArgs {
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.2, 0.5, 0.2, 1.0));
+		pass.draw(&shade::DrawArgs {
 			scissor: None,
 			blend_mode: shade::BlendMode::Solid,
 			depth_test: None,
@@ -93,6 +93,5 @@ impl DemoInterface for Triangle {
 			vertex_end: 3,
 			instances: -1,
 		});
-		g.end();
 	}
 }

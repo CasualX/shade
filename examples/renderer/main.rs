@@ -17,7 +17,7 @@ mod particles;
 
 trait IRenderable {
 	fn update(&mut self, globals: &Globals);
-	fn draw(&self, g: &mut dyn shade::IGraphics, globals: &Globals, camera: &shade::d3::Camera, light: &Light<'_>, shadow: bool);
+	fn draw(&self, g: &mut shade::RenderPass<'_>, globals: &Globals, camera: &shade::d3::Camera, light: &Light<'_>, shadow: bool);
 	fn get_bounds(&self) -> (Bounds3f, Transform3f);
 }
 
@@ -171,7 +171,7 @@ impl RendererDemo {
 
 		// Render shadow map
 		let shadow_viewport = Bounds2::vec(Vec2::dup(SHADOW_MAP_SIZE));
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: shadow_viewport,
 			color: &[],
 			depth: Some(&*self.shadow_map),
@@ -196,21 +196,21 @@ impl RendererDemo {
 
 		light.light_view_proj = light_camera.view_proj;
 
-		shade::clear!(g, depth: 1.0);
+		shade::clear!(pass, depth: 1.0);
 		for &renderable in renderables.iter() {
 			let (bounds, transform) = renderable.get_bounds();
 			if light_camera.is_visible(&bounds, Some(&transform)) {
-				renderable.draw(g, &globals, &light_camera, &light, true);
+				renderable.draw(&mut pass, &globals, &light_camera, &light, true);
 			}
 		}
-		g.end();
+		pass.end();
 
 		// Render the frame
 		self.targets.resize(g, viewport);
-		self.targets.begin(g, viewport, 4);
+		let mut pass = self.targets.begin(g, viewport, 4);
 
 		// Clear the screen
-		shade::clear!(g, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
+		shade::clear!(pass, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
 
 		// Camera setup
 		let camera = {
@@ -232,13 +232,13 @@ impl RendererDemo {
 		for &renderable in renderables.iter() {
 			let (bounds, transform) = renderable.get_bounds();
 			if camera.is_visible(&bounds, Some(&transform)) {
-				renderable.draw(g, &globals, &camera, &light, false);
+				renderable.draw(&mut pass, &globals, &camera, &light, false);
 				count += 1;
 			}
 		}
 		print!("\rDrawn {} objects  ", count);
 
-		self.axes.draw(g, &*self.color3d_shader, &camera, &shade::d3::axes::AxesInstance {
+		self.axes.draw(&mut pass, &*self.color3d_shader, &camera, &shade::d3::axes::AxesInstance {
 			local: Transform3f::translation(self.camera.pivot) * Transform3f::scaling(Vec3::dup(self.camera.pivot.distance(self.camera.position()) * 0.25)),
 			depth_test: None,
 		});
@@ -253,11 +253,11 @@ impl RendererDemo {
 			for &renderable in renderables.iter() {
 				draw_box(&mut buf, renderable);
 			}
-			buf.draw(g);
+			buf.draw(&mut pass);
 		}
 
 		// Finish the frame
-		g.end();
+		pass.end();
 		self.targets.present(g, viewport);
 	}
 }

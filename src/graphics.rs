@@ -2,28 +2,33 @@ use super::*;
 
 /// Arguments for [begin](IGraphics::begin).
 ///
-/// Attachments borrowed for one render pass. Keep them alive and unchanged until
-/// [end](IGraphics::end), and do not sample an attachment while drawing to it.
-/// Supply at least one attachment. All selected mip levels must have the same size.
+/// The [render pass](RenderPass) borrows the textures for `'tex`. The color
+/// and level slices are only used during [begin](IGraphics::begin).
+///
+/// Do not sample an attachment while drawing to it.
+/// Supply at least one attachment.
+/// All selected mip levels must have the same size.
 #[derive(Default)]
-pub struct BeginArgs<'a> {
+pub struct BeginArgs<'a, 'tex> {
 	/// Viewport in pixels.
 	pub viewport: cvmath::Bounds2<i32>,
 	/// Destination color textures, in fragment output order.
-	pub color: &'a [&'a dyn Texture2D],
+	pub color: &'a [&'tex dyn Texture2D],
 	/// Mip level for each color attachment. Defaults to level zero.
 	pub levels: Option<&'a [u8]>,
 	/// Optional depth or depth/stencil texture (level zero).
-	pub depth: Option<&'a dyn Texture2D>,
+	pub depth: Option<&'tex dyn Texture2D>,
 	/// 0 or 1 draws directly, preserving existing contents. Higher values request
 	/// transient multisampled storage. The device may round the sample count up
-	/// or cap it at its maximum. Clear or fully overwrite the attachments in
-	/// this pass. [end](IGraphics::end) resolves each whole image, including
+	/// or cap it at its maximum.
+	///
+	/// Clear or fully overwrite the attachments in this pass.
+	/// [end](RenderPass::end) resolves each whole image, including
 	/// depth and stencil, even when the viewport covers only part of it.
 	pub samples: u8,
 }
 
-/// Arguments for [clear](IGraphics::clear).
+/// Arguments for [clear](RenderPass::clear).
 #[derive(Default)]
 pub struct ClearArgs {
 	/// Scissor rectangle.
@@ -88,7 +93,7 @@ pub struct DrawVertexBuffer<'a> {
 	pub divisor: VertexDivisor,
 }
 
-/// Arguments for [draw](IGraphics::draw).
+/// Arguments for [draw](RenderPass::draw).
 pub struct DrawArgs<'a> {
 	/// Scissor rectangle.
 	pub scissor: Option<cvmath::Bounds2<i32>>,
@@ -118,7 +123,7 @@ pub struct DrawArgs<'a> {
 	pub instances: i32,
 }
 
-/// Arguments for [draw_indexed](IGraphics::draw_indexed).
+/// Arguments for [draw_indexed](RenderPass::draw_indexed).
 pub struct DrawIndexedArgs<'a> {
 	/// Scissor rectangle.
 	pub scissor: Option<cvmath::Bounds2<i32>>,
@@ -175,20 +180,118 @@ impl DrawMetrics {
 	}
 }
 
-/// Graphics interface.
-///
-/// See [Graphics](struct@Graphics) for a type-erased version.
-pub trait IGraphics {
-	/// Begin drawing.
-	fn begin(&mut self, args: &BeginArgs);
-	/// Clear the surface.
+// Keep the raw commands private so even a concrete backend cannot be used
+// to draw outside a pass or end the same pass twice.
+pub(crate) trait IRenderPass: IGraphics {
 	fn clear(&mut self, args: &ClearArgs);
-	/// Draw primitives.
 	fn draw(&mut self, args: &DrawArgs);
-	/// Draw indexed primitives.
 	fn draw_indexed(&mut self, args: &DrawIndexedArgs);
-	/// End drawing and resolve multisampled attachments.
 	fn end(&mut self);
+}
+
+/// An active render pass. Dropping it ends drawing and resolves multisampled
+/// attachments. Use [end](Self::end) to finish early.
+///
+/// The pass dereferences to [IGraphics] for resource operations. Use
+/// [graphics](Self::graphics) for helpers that take `&mut dyn IGraphics`.
+/// Starting another pass or presenting while this one is active will panic.
+/// Leaking the guard with [std::mem::forget] leaves the pass active.
+///
+/// ```
+/// # fn render(g: &mut dyn shade::IGraphics, color: Box<dyn shade::Texture2D>, viewport: shade::cvmath::Bounds2i) {
+/// let mut pass = g.begin(&shade::BeginArgs {
+///     viewport,
+///     color: &[&*color],
+///     ..Default::default()
+/// });
+/// shade::clear!(pass, color: shade::cvmath::Vec4(0.0, 0.0, 0.0, 1.0));
+/// pass.end();
+/// g.present(&*color, viewport);
+/// # }
+/// ```
+///
+/// Color and depth attachments must remain alive until the pass ends, even
+/// when it ends implicitly at the end of the scope.
+///
+/// ```compile_fail,E0505
+/// # fn render(g: &mut dyn shade::IGraphics, color: Box<dyn shade::Texture2D>) {
+/// let pass = g.begin(&shade::BeginArgs { color: &[&*color], ..Default::default() });
+/// drop(color);
+/// # }
+/// ```
+#[must_use = "dropping the render pass immediately ends drawing"]
+pub struct RenderPass<'a> {
+	pub(crate) inner: &'a mut dyn IRenderPass,
+}
+
+impl RenderPass<'_> {
+	/// Reborrows the graphics device through this pass.
+	/// The pass cannot end while the returned reference is still in use.
+	///
+	/// ```compile_fail,E0505
+	/// # fn render(mut pass: shade::RenderPass<'_>) {
+	/// let g = pass.graphics();
+	/// pass.end();
+	/// g.get_draw_metrics(false);
+	/// # }
+	/// ```
+	#[inline]
+	pub fn graphics(&mut self) -> &mut dyn IGraphics {
+		self.inner
+	}
+
+	/// Clear the surface.
+	#[inline]
+	pub fn clear(&mut self, args: &ClearArgs) {
+		self.inner.clear(args)
+	}
+
+	/// Draw primitives.
+	#[inline]
+	pub fn draw(&mut self, args: &DrawArgs) {
+		self.inner.draw(args)
+	}
+
+	/// Draw indexed primitives.
+	#[inline]
+	pub fn draw_indexed(&mut self, args: &DrawIndexedArgs) {
+		self.inner.draw_indexed(args)
+	}
+
+	/// End drawing and resolve multisampled attachments.
+	#[inline]
+	pub fn end(self) {
+		drop(self)
+	}
+}
+
+impl Drop for RenderPass<'_> {
+	#[inline]
+	fn drop(&mut self) {
+		self.inner.end()
+	}
+}
+
+impl<'a> ops::Deref for RenderPass<'a> {
+	type Target = dyn IGraphics + 'a;
+
+	#[inline]
+	fn deref(&self) -> &Self::Target {
+		self.inner
+	}
+}
+
+impl ops::DerefMut for RenderPass<'_> {
+	#[inline]
+	fn deref_mut(&mut self) -> &mut Self::Target {
+		self.inner
+	}
+}
+
+/// Graphics interface.
+pub trait IGraphics {
+	/// Begin drawing, borrowing the device and attachments until the pass ends.
+	fn begin<'a>(&'a mut self, args: &BeginArgs<'_, 'a>) -> RenderPass<'a>;
 	/// Present a completed color texture, scaling to the destination viewport.
 	///
 	/// Requires SAMPLED and COLOR_TARGET usage.

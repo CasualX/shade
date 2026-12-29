@@ -2,7 +2,6 @@
 3D cameras.
 */
 
-use cvmath::*;
 use super::*;
 
 mod arcball;

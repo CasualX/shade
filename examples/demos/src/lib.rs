@@ -39,8 +39,9 @@ pub struct Frame<'a> {
 }
 
 impl Frame<'_> {
-	pub fn begin(&self, g: &mut dyn shade::IGraphics) {
-		self.targets.begin(g, self.viewport, self.samples);
+	#[inline]
+	pub fn begin<'a>(&'a self, g: &'a mut dyn shade::IGraphics) -> shade::RenderPass<'a> {
+		self.targets.begin(g, self.viewport, self.samples)
 	}
 }
 

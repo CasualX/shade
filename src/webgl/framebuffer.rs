@@ -215,7 +215,7 @@ pub(super) fn present(this: &mut WebGLGraphics, texture: &dyn Texture2D, viewpor
 	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, 0) };
 	gl_viewport(&viewport);
 	this.drawing = true;
-	presenter.quad.draw(this, &*presenter.shader, crate::BlendMode::Solid, &[
+	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
 	this.drawing = false;

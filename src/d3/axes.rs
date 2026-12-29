@@ -24,7 +24,7 @@ impl AxesModel {
 		AxesModel { vertices, vertices_len, indices, indices_len }
 	}
 
-	pub fn draw(&self, g: &mut dyn IGraphics, shader: &dyn ShaderProgram, camera: &camera::Camera, instance: &AxesInstance) {
+	pub fn draw(&self, g: &mut RenderPass<'_>, shader: &dyn ShaderProgram, camera: &camera::Camera, instance: &AxesInstance) {
 		let uniforms = ColorUniform3 {
 			transform: camera.view_proj * instance.local,
 			colormod: Vec4f::ONE,

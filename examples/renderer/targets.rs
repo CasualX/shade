@@ -24,14 +24,15 @@ impl Targets {
 		g.texture2d_ensure(&mut self.depth, &info);
 	}
 
-	pub fn begin(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i, samples: u8) {
+	#[inline]
+	pub fn begin<'a>(&'a self, g: &'a mut dyn shade::IGraphics, viewport: Bounds2i, samples: u8) -> shade::RenderPass<'a> {
 		g.begin(&shade::BeginArgs {
 			viewport,
 			color: &[self.color.as_deref().unwrap()],
 			depth: self.depth.as_deref(),
 			samples,
 			..Default::default()
-		});
+		})
 	}
 
 	pub fn present(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {

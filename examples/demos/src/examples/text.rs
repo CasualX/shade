@@ -75,8 +75,8 @@ fn flex_panel<const N: usize, const M: usize>(min: f32, max: f32, template: &[d2
 impl DemoInterface for Text {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.4, 0.4, 0.7, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.4, 0.4, 0.7, 1.0), depth: 1.0);
 
 		let mut cv = d2::TextBuffer::new();
 		cv.blend_mode = shade::BlendMode::Alpha;
@@ -132,7 +132,6 @@ impl DemoInterface for Text {
 		let mut cursor = d2::Cursor(Vec2f((viewport.width() as f32 - rainbow_width) * 0.5, viewport.height() as f32 - scribe.font_size));
 		cv.text_write(&self.font, &mut scribe, &mut cursor, rainbow);
 
-		cv.draw(g);
-		g.end();
+		cv.draw(&mut pass);
 	}
 }

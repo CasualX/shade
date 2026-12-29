@@ -198,8 +198,8 @@ impl DemoInterface for Polygon {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.08, 0.09, 0.11, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.08, 0.09, 0.11, 1.0));
 		let mut cv = shade::d2::ColorBuffer::new();
 		cv.shader = Some(&*self.color_shader);
 		cv.blend_mode = shade::BlendMode::Alpha;
@@ -242,7 +242,6 @@ impl DemoInterface for Polygon {
 			let r = 4.0;
 			cv.fill_ellipse(&point_paint, &Bounds2!(p.x - r, p.y - r, p.x + r, p.y + r), 12);
 		}
-		cv.draw(g);
-		g.end();
+		cv.draw(&mut pass);
 	}
 }

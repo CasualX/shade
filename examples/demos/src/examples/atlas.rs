@@ -490,7 +490,7 @@ impl AtlasViewer {
 		text
 	}
 
-	fn draw_raw_texture(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i, atlas_rect: Bounds2f) {
+	fn draw_raw_texture(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i, atlas_rect: Bounds2f) {
 		let mut buf = d2::TexturedBuffer::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.cull_mode = None;
@@ -508,7 +508,7 @@ impl AtlasViewer {
 		buf.draw(g);
 	}
 
-	fn draw_distance_field(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i, atlas_rect: Bounds2f) {
+	fn draw_distance_field(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i, atlas_rect: Bounds2f) {
 		let meta = &self.atlas.meta;
 		let mut buf = d2::TextBuffer::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
@@ -561,14 +561,14 @@ impl AtlasViewer {
 		buf.draw(g);
 	}
 
-	fn draw_texture(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i, atlas_rect: Bounds2f) {
+	fn draw_texture(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i, atlas_rect: Bounds2f) {
 		match self.texture_view {
 			TextureView::Raw => self.draw_raw_texture(g, viewport, atlas_rect),
 			TextureView::DistanceField => self.draw_distance_field(g, viewport, atlas_rect),
 		}
 	}
 
-	fn draw_overlays(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i, atlas_rect: Bounds2f) {
+	fn draw_overlays(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i, atlas_rect: Bounds2f) {
 		let mut buf = d2::ColorBuffer::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.cull_mode = None;
@@ -622,7 +622,7 @@ impl AtlasViewer {
 		buf.draw(g);
 	}
 
-	fn draw_text(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {
+	fn draw_text(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i) {
 		let mut text = d2::TextBuffer::new();
 		text.blend_mode = shade::BlendMode::Alpha;
 		text.uniform.transform = Transform2::ortho(viewport.cast());
@@ -744,11 +744,10 @@ impl DemoInterface for AtlasViewer {
 		self.viewport = viewport;
 		let atlas_rect = self.atlas_screen_rect(viewport);
 
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.075, 0.08, 0.095, 1.0));
-		self.draw_texture(g, viewport, atlas_rect);
-		self.draw_overlays(g, viewport, atlas_rect);
-		self.draw_text(g, viewport);
-		g.end();
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.075, 0.08, 0.095, 1.0));
+		self.draw_texture(&mut pass, viewport, atlas_rect);
+		self.draw_overlays(&mut pass, viewport, atlas_rect);
+		self.draw_text(&mut pass, viewport);
 	}
 }

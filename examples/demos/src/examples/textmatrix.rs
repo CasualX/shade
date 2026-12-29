@@ -200,8 +200,8 @@ impl DemoInterface for TextMatrix {
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let time = frame.time as f32;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.0, 0.008, 0.003, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.0, 0.008, 0.003, 1.0), depth: 1.0);
 
 		let camera = self.camera(frame.viewport, time);
 		let mut streams = self.streams(time);
@@ -257,7 +257,6 @@ impl DemoInterface for TextMatrix {
 			);
 		}
 
-		buf.draw(g);
-		g.end();
+		buf.draw(&mut pass);
 	}
 }

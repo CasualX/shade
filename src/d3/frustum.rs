@@ -29,7 +29,7 @@ impl FrustumModel {
 		FrustumModel { vertices, vertices_len, indices, indices_len }
 	}
 
-	pub fn draw(&self, g: &mut dyn IGraphics, shader: &dyn ShaderProgram, camera: &camera::Camera, instance: &FrustumInstance) {
+	pub fn draw(&self, g: &mut RenderPass<'_>, shader: &dyn ShaderProgram, camera: &camera::Camera, instance: &FrustumInstance) {
 		let uniforms = ColorUniform3 {
 			transform: camera.view_proj * instance.view_proj.inverse(),
 			colormod: Vec4f::ONE,

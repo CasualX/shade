@@ -327,14 +327,14 @@ impl DemoInterface for Mandelbrot {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let viewport = frame.viewport;
 		let aspect_ratio = viewport.width() as f32 / viewport.height() as f32;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.2, 0.5, 0.2, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.2, 0.5, 0.2, 1.0));
 		let view_bounds = self.stack.view(frame.time, aspect_ratio).to_bounds(aspect_ratio);
 		let uniforms = Uniforms {
 			transform: Transform2f::ortho(view_bounds).inverse(),
 			gradient: &*self.gradient,
 		};
-		g.draw(&shade::DrawArgs {
+		pass.draw(&shade::DrawArgs {
 			scissor: None,
 			blend_mode: shade::BlendMode::Solid,
 			depth_test: None,
@@ -362,8 +362,7 @@ impl DemoInterface for Mandelbrot {
 				template: d2::ColorTemplate { color1: color, color2: color },
 			};
 			buf.draw_line_rect(&pen, &bounds);
-			buf.draw(g);
+			buf.draw(&mut pass);
 		}
-		g.end();
 	}
 }

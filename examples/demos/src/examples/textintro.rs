@@ -226,7 +226,7 @@ impl TextIntro {
 		Vec3f(0.0, up.x, up.y)
 	}
 
-	fn add_text_plane<'a>(&'a self, g: &mut dyn shade::IGraphics, buf: &mut d2::TextBuffer3<'a>, text: &str, scale: f32, plane: Transform3f, scribe: &d2::Scribe) {
+	fn add_text_plane<'a>(&'a self, g: &mut shade::RenderPass<'_>, buf: &mut d2::TextBuffer3<'a>, text: &str, scale: f32, plane: Transform3f, scribe: &d2::Scribe) {
 		buf.uniform.plane_transform = plane;
 		buf.uniform.text.transform = Transform2f::compose(Vec2f(scale, 0.0), Vec2f(0.0, -scale), Vec2f::ZERO);
 		let bounds = Bounds2f::point(Vec2f::ZERO, Vec2f::ZERO);
@@ -238,8 +238,8 @@ impl TextIntro {
 impl DemoInterface for TextIntro {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let elapsed = frame.time as f32 % LOOP_DURATION;
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.01, 0.01, 0.03, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.01, 0.01, 0.03, 1.0), depth: 1.0);
 		let camera = self.camera(frame.viewport);
 		let mut buf = d2::TextBuffer3::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
@@ -252,8 +252,7 @@ impl DemoInterface for TextIntro {
 			if properties.alpha <= 0.0 {
 				continue;
 			}
-			self.add_text_plane(g, &mut buf, item.text, properties.scale, properties.plane_transform(), &properties.scribe());
+			self.add_text_plane(&mut pass, &mut buf, item.text, properties.scale, properties.plane_transform(), &properties.scribe());
 		}
-		g.end();
 	}
 }

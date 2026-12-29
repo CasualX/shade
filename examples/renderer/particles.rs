@@ -356,7 +356,7 @@ impl Renderable {
 		let src = self.index;
 		let dst = 1 - src;
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: Bounds2i::new(Vec2i::ZERO, Vec2i(N, N)),
 			color: &[&*self.positions[dst]],
 			..Default::default()
@@ -368,9 +368,9 @@ impl Renderable {
 			bounds: self.bounds,
 		};
 		self.last_time = globals.time;
-		self.pp.draw(g, &*self.materials[0].update, shade::BlendMode::Solid, &[globals, &uniforms]);
+		self.pp.draw(&mut pass, &*self.materials[0].update, shade::BlendMode::Solid, &[globals, &uniforms]);
 
-		g.end();
+		pass.end();
 		self.index = dst;
 	}
 }
@@ -378,7 +378,7 @@ impl Renderable {
 impl crate::IRenderable for Renderable {
 	fn update(&mut self, _globals: &crate::Globals) {}
 
-	fn draw(&self, g: &mut dyn shade::IGraphics, _globals: &crate::Globals, camera: &shade::d3::Camera, light: &crate::Light, shadow: bool) {
+	fn draw(&self, g: &mut shade::RenderPass<'_>, _globals: &crate::Globals, camera: &shade::d3::Camera, light: &crate::Light, shadow: bool) {
 		let active = &self.materials[0];
 		if shadow && !active.casts_shadows {
 			return;

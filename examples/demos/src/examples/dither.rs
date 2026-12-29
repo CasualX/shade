@@ -126,7 +126,7 @@ impl DemoInterface for Dither {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
+		let mut pass = frame.begin(g);
 		let index = self.dither_index;
 		let uniforms = PostProcessDitherUniforms {
 			texture: &*self.texture,
@@ -134,7 +134,6 @@ impl DemoInterface for Dither {
 			dither_scale: 1.0,
 			levels: self.levels,
 		};
-		self.pp.draw(g, &*self.pp_shader, shade::BlendMode::Alpha, &[&uniforms]);
-		g.end();
+		self.pp.draw(&mut pass, &*self.pp_shader, shade::BlendMode::Alpha, &[&uniforms]);
 	}
 }

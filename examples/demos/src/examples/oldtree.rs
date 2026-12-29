@@ -102,7 +102,7 @@ impl OldTreeRenderable {
 		OldTreeRenderable { mesh, material, instance }
 	}
 
-	fn draw(&self, g: &mut dyn shade::IGraphics, camera: &shade::d3::Camera) {
+	fn draw(&self, g: &mut shade::RenderPass<'_>, camera: &shade::d3::Camera) {
 		g.draw(&shade::DrawArgs {
 			scissor: None,
 			blend_mode: shade::BlendMode::Solid,
@@ -188,13 +188,12 @@ impl DemoInterface for OldTree {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
 		if self.auto_rotate {
 			self.camera.rotate(-1.0, 0.0);
 		}
 		let camera = self.camera(frame.viewport);
-		self.tree.draw(g, &camera);
-		g.end();
+		self.tree.draw(&mut pass, &camera);
 	}
 }

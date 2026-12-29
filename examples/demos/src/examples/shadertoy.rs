@@ -74,11 +74,10 @@ impl ShaderToy {
 
 impl DemoInterface for ShaderToy {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		self.pp.draw(g, &*self.shadertoy, shade::BlendMode::Solid, &[&ShaderToyUniforms {
+		let mut pass = frame.begin(g);
+		self.pp.draw(&mut pass, &*self.shadertoy, shade::BlendMode::Solid, &[&ShaderToyUniforms {
 			time: frame.time as f32,
 			aspect_ratio: frame.viewport.size().x as f32 / frame.viewport.size().y as f32,
 		}]);
-		g.end();
 	}
 }

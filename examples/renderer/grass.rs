@@ -136,7 +136,7 @@ impl Renderable {
 impl super::IRenderable for Renderable {
 	fn update(&mut self, _globals: &super::Globals) {}
 
-	fn draw(&self, g: &mut dyn shade::IGraphics, globals: &super::Globals, camera: &shade::d3::Camera, light: &super::Light<'_>, shadow: bool) {
+	fn draw(&self, g: &mut shade::RenderPass<'_>, globals: &super::Globals, camera: &shade::d3::Camera, light: &super::Light<'_>, shadow: bool) {
 		// Receive shadows without submitting a second draw to the shadow map.
 		if shadow {
 			return;

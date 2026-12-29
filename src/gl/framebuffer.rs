@@ -240,7 +240,7 @@ pub(super) fn present(this: &mut GlGraphics, texture: &dyn Texture2D, viewport: 
 	gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, 0));
 	gl_check!(gl::Viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()));
 	this.drawing = true;
-	presenter.quad.draw(this, &*presenter.shader, crate::BlendMode::Solid, &[
+	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
 	this.drawing = false;

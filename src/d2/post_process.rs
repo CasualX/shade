@@ -36,7 +36,13 @@ impl PostProcessQuad {
 	///
 	/// The `uniforms` parameter allows you to pass additional uniform data to the shader.
 	/// This can include textures, colors, or any other data your shader requires.
-	pub fn draw(&self, g: &mut dyn IGraphics, shader: &dyn ShaderProgram, blend_mode: BlendMode, uniforms: &[&dyn UniformVisitor]) {
+	#[inline]
+	pub fn draw(&self, g: &mut RenderPass<'_>, shader: &dyn ShaderProgram, blend_mode: BlendMode, uniforms: &[&dyn UniformVisitor]) {
+		self.draw_to(g.inner, shader, blend_mode, uniforms)
+	}
+
+	// Presentation also draws a quad, directly to the default framebuffer.
+	pub(crate) fn draw_to(&self, g: &mut dyn IRenderPass, shader: &dyn ShaderProgram, blend_mode: BlendMode, uniforms: &[&dyn UniformVisitor]) {
 		g.draw(&DrawArgs {
 			scissor: None,
 			blend_mode,

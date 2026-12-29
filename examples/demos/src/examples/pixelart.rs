@@ -218,7 +218,7 @@ impl PixelArt {
 		self.rotation = gesture.start_rotation + basis_dir.signed_angle(current_dir);
 	}
 
-	fn draw_turn_zoom_overlay(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {
+	fn draw_turn_zoom_overlay(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i) {
 		let DragMode::TurnZoom(gesture) = self.drag_mode else {
 			return;
 		};
@@ -249,12 +249,12 @@ impl PixelArt {
 	fn draw_scene(&mut self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {
 		self.ensure_render_texture(g, viewport);
 		let render_texture = &**self.render_texture.as_ref().expect("render texture was not created");
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport,
 			color: &[render_texture],
 			..Default::default()
 		});
-		shade::clear!(g, color: Vec4(0.08, 0.09, 0.10, 1.0));
+		shade::clear!(pass, color: Vec4(0.08, 0.09, 0.10, 1.0));
 
 		let mut cv = shade::d2::TexturedBuffer::new();
 		cv.blend_mode = shade::BlendMode::Alpha;
@@ -283,11 +283,10 @@ impl PixelArt {
 			prim.add_indices_quad();
 		}
 
-		cv.draw(g);
-		g.end();
+		cv.draw(&mut pass);
 	}
 
-	fn draw_hud(&self, g: &mut dyn shade::IGraphics, viewport: Bounds2i) {
+	fn draw_hud(&self, g: &mut shade::RenderPass<'_>, viewport: Bounds2i) {
 		let mut hud = d2::TextBuffer::new();
 		hud.blend_mode = shade::BlendMode::Alpha;
 		hud.uniform.transform = Transform2::ortho(viewport.cast());
@@ -389,19 +388,19 @@ impl DemoInterface for PixelArt {
 		let viewport = frame.viewport;
 		self.viewport = viewport;
 		self.draw_scene(g, viewport);
-		frame.begin(g);
-		shade::clear!(g, color: Vec4(0.0, 0.0, 0.0, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: Vec4(0.0, 0.0, 0.0, 1.0));
 
 		let texture = &**self.render_texture.as_ref().expect("render texture was not created");
 		match self.post_process_mode {
-			PostProcessMode::None => self.pp.draw(g,
+			PostProcessMode::None => self.pp.draw(&mut pass,
 				&*self.pp_copy_shader,
 				shade::BlendMode::Solid,
 				&[&shade::shaders::PostProcessCopyUniforms {
 					texture,
 				}],
 			),
-			PostProcessMode::Crt => self.pp.draw(g,
+			PostProcessMode::Crt => self.pp.draw(&mut pass,
 				&*self.pp_crt_shader,
 				shade::BlendMode::Solid,
 				&[&shade::shaders::PostProcessCrtUniforms {
@@ -413,8 +412,7 @@ impl DemoInterface for PixelArt {
 			),
 		}
 
-		self.draw_turn_zoom_overlay(g, viewport);
-		self.draw_hud(g, viewport);
-		g.end();
+		self.draw_turn_zoom_overlay(&mut pass, viewport);
+		self.draw_hud(&mut pass, viewport);
 	}
 }

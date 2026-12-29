@@ -193,8 +193,8 @@ impl DemoInterface for GuiZoo {
 	}
 
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
-		frame.begin(g);
-		shade::clear!(g, color: shade::cvmath::Vec4(0.105, 0.115, 0.13, 1.0));
+		let mut pass = frame.begin(g);
+		shade::clear!(pass, color: shade::cvmath::Vec4(0.105, 0.115, 0.13, 1.0));
 
 		self.state.main.set_pulse_value((self.start.elapsed().as_secs_f32().sin() * 0.5 + 0.5) * 0.35 + 0.45);
 		let resources = gui::SystemResources {
@@ -203,8 +203,7 @@ impl DemoInterface for GuiZoo {
 		};
 		let mut draw_pool = shade::im::DrawPool::new();
 		self.scene.layout(self.start, &resources, &self.state, &self.ctx);
-		self.scene.draw(g, &mut draw_pool, self.start, &resources, &self.state, &self.ctx);
-		draw_pool.draw(g);
-		g.end();
+		self.scene.draw(pass.graphics(), &mut draw_pool, self.start, &resources, &self.state, &self.ctx);
+		draw_pool.draw(&mut pass);
 	}
 }
