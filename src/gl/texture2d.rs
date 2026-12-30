@@ -94,7 +94,14 @@ pub fn create(this: &mut GlGraphics, info: &crate::Texture2DInfo) -> Box<dyn cra
 	let internal_format = info.gl_format();
 	gl_check!(gl::TexStorage2D(gl::TEXTURE_2D, info.props.mip_levels as GLsizei, internal_format, info.width, info.height));
 	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
-	Box::new(GlTexture2D { generation: this.generation, texture, info: *info })
+	Box::new(GlTexture2D {
+		generation: this.generation,
+		texture,
+		framebuffer: Default::default(),
+		msaa_framebuffer: Default::default(),
+		msaa_renderbuffer: Default::default(),
+		info: *info,
+	})
 }
 
 pub fn generate_mipmap(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D) {
@@ -124,6 +131,7 @@ pub fn update(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, info: 
 		|| tex2d.info.props.mip_levels != info.props.mip_levels;
 
 	if realloc {
+		tex2d.destroy_render_resources();
 		gl_check!(gl::DeleteTextures(1, &tex2d.texture));
 		gl_check!(gl::GenTextures(1, &mut tex2d.texture));
 	}

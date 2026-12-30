@@ -218,6 +218,12 @@ macro_rules! __TextureProps {
 /// Texture2D resource.
 pub trait Texture2D: Resource {
 	fn info(&self) -> &Texture2DInfo;
+
+	/// Releases resources used for rendering to this texture while preserving its contents.
+	///
+	/// Call this when you're done rendering to the texture and only plan to sample from it.
+	/// Rendering to it again recreates the resources as needed.
+	fn trim(&mut self) {}
 }
 
 impl Eq for dyn Texture2D + '_ {}
@@ -331,3 +337,13 @@ pub trait ImageToTexture {
 	/// Get the raw pixel data of the image.
 	fn data(&self) -> &[u8];
 }
+
+#[cfg(doctest)]
+/// ```compile_fail,E0502
+/// fn render(g: &mut dyn shade::IGraphics, color: &mut dyn shade::Texture2D) {
+/// 	let pass = g.begin(&shade::BeginArgs { color: &[color], ..Default::default() });
+/// 	color.trim();
+/// 	pass.end();
+/// }
+/// ```
+mod cannot_trim_active_attachment {}

@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::HashMap;
 
 pub struct WebGLVertexBuffer {
 	pub buffer: GLuint,
@@ -77,6 +76,9 @@ impl Drop for WebGLShaderProgram {
 pub struct WebGLTexture2D {
 	pub texture: GLuint,
 	pub info: crate::Texture2DInfo,
+	pub framebuffer: Cell<framebuffer::CachedFramebuffer>,
+	pub msaa_framebuffer: Cell<framebuffer::CachedFramebuffer>,
+	pub msaa_renderbuffer: Cell<framebuffer::MultisampleRenderbuffer>,
 }
 impl crate::Resource for WebGLTexture2D {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -85,9 +87,14 @@ impl crate::Resource for WebGLTexture2D {
 }
 impl crate::Texture2D for WebGLTexture2D {
 	fn info(&self) -> &crate::Texture2DInfo { &self.info }
+
+	fn trim(&mut self) {
+		self.destroy_render_resources();
+	}
 }
 impl Drop for WebGLTexture2D {
 	fn drop(&mut self) {
+		self.destroy_render_resources();
 		unsafe { api::deleteTexture(self.texture) };
 	}
 }

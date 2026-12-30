@@ -1,8 +1,8 @@
 use super::*;
 
-impl crate::Texture2DInfo {
-	pub(super) fn webgl_format(&self) -> GLenum {
-		WebGLTextureFormat::get(self).internalformat
+impl WebGLTexture2D {
+	pub fn internal_format(&self) -> GLenum {
+		WebGLTextureFormat::get(&self.info).internalformat
 	}
 }
 
@@ -61,7 +61,13 @@ pub fn create(_this: &mut WebGLGraphics, info: &crate::Texture2DInfo) -> Box<dyn
 	let WebGLTextureFormat { internalformat, .. } = WebGLTextureFormat::get(info);
 	unsafe { api::texStorage2D(api::TEXTURE_2D, info.props.mip_levels as GLsizei, internalformat, info.width, info.height) };
 	unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
-	return Box::new(WebGLTexture2D { texture, info: *info });
+	return Box::new(WebGLTexture2D {
+		texture,
+		framebuffer: Default::default(),
+		msaa_framebuffer: Default::default(),
+		msaa_renderbuffer: Default::default(),
+		info: *info,
+	});
 }
 
 pub fn generate_mipmap(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D) {
@@ -92,6 +98,7 @@ pub fn update(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, inf
 	// With TexStorage2D, the texture storage is immutable. Any change to
 	// format/size/mip count requires creating a new GL texture object.
 	if realloc {
+		texture.destroy_render_resources();
 		unsafe { api::deleteTexture(texture.texture) };
 		texture.texture = unsafe { api::createTexture() };
 	}
@@ -146,30 +153,21 @@ pub fn read_into(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, level
 	assert!(info.props.usage.has(crate::TextureUsage::READBACK), "Texture was not created with READBACK usage");
 	this.metrics.bytes_downloaded = usize::wrapping_add(this.metrics.bytes_downloaded, data.len());
 
+	// Readback can happen inside a render pass. Leave its draw framebuffer bound.
 	let fbo = unsafe { api::createFramebuffer() };
-	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, fbo) };
-
-	let is_depth = info.format.is_depth();
-	if is_depth {
-		if info.format == crate::TextureFormat::Depth24Stencil8 {
-			unsafe { api::framebufferTexture2D(api::FRAMEBUFFER, api::DEPTH_STENCIL_ATTACHMENT, api::TEXTURE_2D, texture_id, level as GLint) };
-		}
-		else {
-			unsafe { api::framebufferTexture2D(api::FRAMEBUFFER, api::DEPTH_ATTACHMENT, api::TEXTURE_2D, texture_id, level as GLint) };
-		}
-		let draw_none = [api::NONE as GLenum];
-		unsafe { api::drawBuffers(draw_none.len() as i32, draw_none.as_ptr()) };
+	unsafe { api::bindFramebuffer(api::READ_FRAMEBUFFER, fbo) };
+	let slot = match info.format {
+		crate::TextureFormat::Depth24Stencil8 => api::DEPTH_STENCIL_ATTACHMENT,
+		format if format.is_depth() => api::DEPTH_ATTACHMENT,
+		_ => api::COLOR_ATTACHMENT0,
+	};
+	unsafe { api::framebufferTexture2D(api::READ_FRAMEBUFFER, slot, api::TEXTURE_2D, texture_id, level as GLint) };
+	if info.format.is_depth() {
 		unsafe { api::readBuffer(api::NONE) };
-	}
-	else {
-		unsafe { api::framebufferTexture2D(api::FRAMEBUFFER, api::COLOR_ATTACHMENT0, api::TEXTURE_2D, texture_id, level as GLint) };
-		let draw_buffers = [api::COLOR_ATTACHMENT0 as GLenum];
-		unsafe { api::drawBuffers(draw_buffers.len() as i32, draw_buffers.as_ptr()) };
-		unsafe { api::readBuffer(api::COLOR_ATTACHMENT0) };
 	}
 
 	#[cfg(debug_assertions)] {
-		let status = unsafe { api::checkFramebufferStatus(api::FRAMEBUFFER) };
+		let status = unsafe { api::checkFramebufferStatus(api::READ_FRAMEBUFFER) };
 		if status != api::FRAMEBUFFER_COMPLETE {
 			panic!("Readback framebuffer is incomplete: status = 0x{:X}", status);
 		}
@@ -190,6 +188,6 @@ pub fn read_into(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, level
 		unsafe { api::readPixels(0, 0, w, h, format, type_, data.as_mut_ptr(), data.len()) };
 	}
 
-	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, 0) };
+	unsafe { api::bindFramebuffer(api::READ_FRAMEBUFFER, 0) };
 	unsafe { api::deleteFramebuffer(fbo) };
 }

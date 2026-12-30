@@ -1,12 +1,15 @@
 //! WebGL graphics backend.
 
-use std::{fmt, mem, ops, panic, slice, time};
+use std::{fmt, mem, ops, panic, slice};
 use std::any::type_name_of_val as name_of;
 use std::collections::HashMap;
+use std::cell::Cell;
 
 mod api;
 mod draw;
 mod framebuffer;
+mod presenter;
+mod renderpass;
 mod shader;
 mod state;
 mod texture2d;
@@ -25,6 +28,10 @@ pub fn log(s: impl fmt::Display) {
 /// Sets up panic hook to log panics to the JavaScript console.
 pub fn setup_panic_hook() {
 	panic::set_hook(Box::new(|info| log(info)));
+}
+
+fn gl_viewport(viewport: &cvmath::Bounds2<i32>) {
+	unsafe { api::viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()) };
 }
 
 fn gl_texture_wrap(wrap: crate::TextureWrap) -> GLint {
@@ -72,12 +79,11 @@ fn gl_depth_func(v: crate::Compare) -> GLenum {
 
 pub struct WebGLGraphics {
 	texture2d_default: GLuint,
-	drawing: bool,
+	render_pass: renderpass::RenderPassState,
 	draw_state: state::DrawState,
-	draw_begin: f64,
 	metrics: crate::DrawMetrics,
-	framebuffers: framebuffer::Framebuffers,
-	presenter: Option<framebuffer::Presenter>,
+	max_samples: Option<GLint>,
+	presenter: Option<presenter::Presenter>,
 }
 
 impl WebGLGraphics {
@@ -94,11 +100,10 @@ impl WebGLGraphics {
 
 		WebGLGraphics {
 			texture2d_default,
-			drawing: false,
+			render_pass: Default::default(),
 			draw_state: Default::default(),
-			draw_begin: 0.0,
 			metrics: Default::default(),
-			framebuffers: Default::default(),
+			max_samples: None,
 			presenter: None,
 		}
 	}
@@ -106,7 +111,6 @@ impl WebGLGraphics {
 
 impl Drop for WebGLGraphics {
 	fn drop(&mut self) {
-		self.framebuffers.destroy();
 		unsafe { api::deleteTexture(self.texture2d_default) };
 	}
 }
@@ -129,19 +133,19 @@ impl crate::IRenderPass for WebGLGraphics {
 
 	#[inline]
 	fn end(&mut self) {
-		framebuffer::end(self)
+		renderpass::end(self)
 	}
 }
 
 impl crate::IGraphics for WebGLGraphics {
 	#[inline]
 	fn begin<'a>(&'a mut self, args: &crate::BeginArgs<'_, 'a>) -> crate::RenderPass<'a> {
-		framebuffer::begin(self, args);
+		renderpass::begin(self, args);
 		crate::RenderPass { inner: self }
 	}
 
 	fn present(&mut self, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
-		framebuffer::present(self, texture, viewport)
+		presenter::present(self, texture, viewport)
 	}
 
 	fn get_draw_metrics(&mut self, reset: bool) -> crate::DrawMetrics {

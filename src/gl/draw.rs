@@ -145,17 +145,13 @@ impl<'a> crate::UniformSetter for GlUniformSetter<'a> {
 }
 
 pub fn clear(this: &mut GlGraphics, args: &crate::ClearArgs) {
-	if !this.drawing {
-		panic!("{}: called outside an active render pass", name_of(&clear));
-	}
+	this.render_pass.assert_active(name_of(&clear));
 
 	this.draw_state.clear(args);
 }
 
 pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
-	if !this.drawing {
-		panic!("{}: called outside an active render pass", name_of(&arrays));
-	}
+	this.render_pass.assert_active(name_of(&arrays));
 
 	let shader = objects::shader_program(args.shader);
 
@@ -190,9 +186,7 @@ pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 }
 
 pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
-	if !this.drawing {
-		panic!("{}: called outside an active render pass", name_of(&indexed));
-	}
+	this.render_pass.assert_active(name_of(&indexed));
 
 	let ib = objects::index_buffer(args.indices);
 	let shader = objects::shader_program(args.shader);

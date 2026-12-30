@@ -83,6 +83,9 @@ pub struct GlTexture2D {
 	pub generation: u32,
 	pub texture: GLuint,
 	pub info: crate::Texture2DInfo,
+	pub framebuffer: Cell<framebuffer::CachedFramebuffer>,
+	pub msaa_framebuffer: Cell<framebuffer::CachedFramebuffer>,
+	pub msaa_renderbuffer: Cell<framebuffer::MultisampleRenderbuffer>,
 }
 impl crate::Resource for GlTexture2D {
 	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -91,10 +94,17 @@ impl crate::Resource for GlTexture2D {
 }
 impl crate::Texture2D for GlTexture2D {
 	fn info(&self) -> &crate::Texture2DInfo { &self.info }
+
+	fn trim(&mut self) {
+		if generation::is_current(self.generation) {
+			self.destroy_render_resources();
+		}
+	}
 }
 impl Drop for GlTexture2D {
 	fn drop(&mut self) {
 		if generation::is_current(self.generation) {
+			self.destroy_render_resources();
 			gl_check!(gl::DeleteTextures(1, &self.texture));
 		}
 	}

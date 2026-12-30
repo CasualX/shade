@@ -2,9 +2,10 @@
 OpenGL graphics backend.
 */
 
-use std::{fmt, mem, ops, ptr, slice, time};
+use std::{fmt, mem, ops, ptr, slice};
 use std::any::type_name_of_val as name_of;
 use std::collections::HashMap;
+use std::cell::Cell;
 
 /// Re-exported OpenGL bindings.
 pub use gl as capi;
@@ -18,6 +19,8 @@ mod cvt;
 mod draw;
 mod framebuffer;
 mod generation;
+mod presenter;
+mod renderpass;
 mod shader;
 mod state;
 mod texture2d;
@@ -30,13 +33,12 @@ pub struct GlGraphics {
 	generation: u32,
 	texture2d_default: GLuint,
 	dynamic_vao: GLuint,
-	drawing: bool,
+	render_pass: renderpass::RenderPassState,
 	draw_state: state::DrawState,
-	draw_begin: time::Instant,
 	metrics: crate::DrawMetrics,
-	framebuffers: framebuffer::Framebuffers,
+	max_samples: Option<GLint>,
 	#[cfg(target_os = "android")]
-	presenter: Option<framebuffer::Presenter>,
+	presenter: Option<presenter::Presenter>,
 }
 
 impl GlGraphics {
@@ -66,11 +68,10 @@ impl GlGraphics {
 			generation,
 			texture2d_default,
 			dynamic_vao,
-			drawing: false,
+			render_pass: Default::default(),
 			draw_state: Default::default(),
-			draw_begin: time::Instant::now(),
 			metrics: Default::default(),
-			framebuffers: Default::default(),
+			max_samples: None,
 			#[cfg(target_os = "android")]
 			presenter: None,
 		}
@@ -81,7 +82,6 @@ impl Drop for GlGraphics {
 	fn drop(&mut self) {
 		#[cfg(target_os = "android")]
 		drop(self.presenter.take());
-		self.framebuffers.destroy();
 		gl_check!(gl::DeleteTextures(1, &self.texture2d_default));
 		gl_check!(gl::DeleteVertexArrays(1, &self.dynamic_vao));
 		generation::drop(self.generation);
@@ -106,19 +106,19 @@ impl crate::IRenderPass for GlGraphics {
 
 	#[inline]
 	fn end(&mut self) {
-		framebuffer::end(self)
+		renderpass::end(self)
 	}
 }
 
 impl crate::IGraphics for GlGraphics {
 	#[inline]
 	fn begin<'a>(&'a mut self, args: &crate::BeginArgs<'_, 'a>) -> crate::RenderPass<'a> {
-		framebuffer::begin(self, args);
+		renderpass::begin(self, args);
 		crate::RenderPass { inner: self }
 	}
 
 	fn present(&mut self, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
-		framebuffer::present(self, texture, viewport)
+		presenter::present(self, texture, viewport)
 	}
 
 	fn get_draw_metrics(&mut self, reset: bool) -> crate::DrawMetrics {

@@ -18,9 +18,12 @@ pub struct BeginArgs<'a, 'tex> {
 	pub levels: Option<&'a [u8]>,
 	/// Optional depth or depth/stencil texture (level zero).
 	pub depth: Option<&'tex dyn Texture2D>,
+	/// MSAA samples.
+	///
 	/// 0 or 1 draws directly, preserving existing contents. Higher values request
-	/// transient multisampled storage. The device may round the sample count up
-	/// or cap it at its maximum.
+	/// multisampled storage, which each attachment may retain for reuse until
+	/// [trimmed](Texture2D::trim) or dropped. The device may round the sample
+	/// count up or cap it at its maximum.
 	///
 	/// Clear or fully overwrite the attachments in this pass.
 	/// [end](RenderPass::end) resolves each whole image, including
@@ -200,9 +203,9 @@ pub(crate) trait IRenderPass: IGraphics {
 /// ```
 /// # fn render(g: &mut dyn shade::IGraphics, color: Box<dyn shade::Texture2D>, viewport: shade::cvmath::Bounds2i) {
 /// let mut pass = g.begin(&shade::BeginArgs {
-///     viewport,
-///     color: &[&*color],
-///     ..Default::default()
+/// 	viewport,
+/// 	color: &[&*color],
+/// 	..Default::default()
 /// });
 /// shade::clear!(pass, color: shade::cvmath::Vec4(0.0, 0.0, 0.0, 1.0));
 /// pass.end();
@@ -220,6 +223,7 @@ pub(crate) trait IRenderPass: IGraphics {
 /// # }
 /// ```
 #[must_use = "dropping the render pass immediately ends drawing"]
+#[repr(transparent)]
 pub struct RenderPass<'a> {
 	pub(crate) inner: &'a mut dyn IRenderPass,
 }
