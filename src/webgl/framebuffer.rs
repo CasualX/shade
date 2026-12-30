@@ -166,6 +166,7 @@ pub(super) fn begin(this: &mut WebGLGraphics, args: &BeginArgs) {
 }
 
 pub(super) fn end(this: &mut WebGLGraphics) {
+	this.draw_state.finish();
 	let state = &mut this.framebuffers;
 	let target = state.target.take().expect("No active render pass");
 	if state.resolve {
@@ -218,6 +219,7 @@ pub(super) fn present(this: &mut WebGLGraphics, texture: &dyn Texture2D, viewpor
 	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
+	this.draw_state.finish();
 	this.drawing = false;
 	this.presenter = Some(presenter);
 }

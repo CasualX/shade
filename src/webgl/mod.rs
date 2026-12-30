@@ -8,6 +8,7 @@ mod api;
 mod draw;
 mod framebuffer;
 mod shader;
+mod state;
 mod texture2d;
 mod objects;
 
@@ -72,6 +73,7 @@ fn gl_depth_func(v: crate::Compare) -> GLenum {
 pub struct WebGLGraphics {
 	texture2d_default: GLuint,
 	drawing: bool,
+	draw_state: state::DrawState,
 	draw_begin: f64,
 	metrics: crate::DrawMetrics,
 	framebuffers: framebuffer::Framebuffers,
@@ -93,6 +95,7 @@ impl WebGLGraphics {
 		WebGLGraphics {
 			texture2d_default,
 			drawing: false,
+			draw_state: Default::default(),
 			draw_begin: 0.0,
 			metrics: Default::default(),
 			framebuffers: Default::default(),
@@ -194,9 +197,9 @@ impl crate::IGraphics for WebGLGraphics {
 			crate::BufferUsage::Stream => api::STREAM_DRAW,
 		};
 
-		unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, buffer) };
+		self.draw_state.bind_indices(buffer);
 		unsafe { api::bufferData(api::ELEMENT_ARRAY_BUFFER, alloc_size as GLsizeiptr, std::ptr::null(), usage_enum) };
-		unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, 0) };
+		self.draw_state.bind_indices(0);
 
 		return Box::new(WebGLIndexBuffer { buffer, size, _usage: usage, ty });
 	}
@@ -206,9 +209,9 @@ impl crate::IGraphics for WebGLGraphics {
 		let size = mem::size_of_val(data);
 		debug_assert!(offset + size <= buf.size, "Index buffer write out of bounds: {}..{} > {}", offset, offset + size, buf.size);
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
-		unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, buf.buffer) };
+		self.draw_state.bind_indices(buf.buffer);
 		unsafe { api::bufferSubData(api::ELEMENT_ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr()) };
-		unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, 0) };
+		self.draw_state.bind_indices(0);
 	}
 
 	fn shader_compile(&mut self, interface: &mut dyn crate::IShaderInterface, name: &str, defines: &[crate::ShaderDefine<'_>]) -> Box<dyn crate::ShaderProgram> {
