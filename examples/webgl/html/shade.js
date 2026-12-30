@@ -31,6 +31,7 @@ class HandleTable {
 export function createWasmAPI(canvas, options) {
 	let memory = null;
 	let handles = new HandleTable();
+	let uniformHandles = new Map();
 	let decoder = new TextDecoder();
 	let encoder = new TextEncoder();
 	let gl = canvas.getContext("webgl2", options);
@@ -116,8 +117,19 @@ export function createWasmAPI(canvas, options) {
 			gl.vertexAttribIPointer(index, size, type, stride, offset);
 		},
 		vertexAttribDivisor(index, divisor) { gl.vertexAttribDivisor(index, divisor); },
-		createProgram() { return handles.add(gl.createProgram()); },
-		deleteProgram(program) { let value = handles.remove(program); gl.deleteProgram(value); },
+		createProgram() {
+			const program = handles.add(gl.createProgram());
+			uniformHandles.set(program, []);
+			return program;
+		},
+		deleteProgram(program) {
+			const value = handles.remove(program);
+			for (const handle of uniformHandles.get(program)) {
+				handles.remove(handle);
+			}
+			uniformHandles.delete(program);
+			gl.deleteProgram(value);
+		},
 		createShader(type) { return handles.add(gl.createShader(type)); },
 		deleteShader(shader) { let value = handles.remove(shader); gl.deleteShader(value); },
 		shaderSource(shader, source_ptr, source_len) {
@@ -169,7 +181,9 @@ export function createWasmAPI(canvas, options) {
 			if (!location) {
 				throw new Error(`Uniform location for '${name}' not found in program.`);
 			}
-			return handles.add(location);
+			const handle = handles.add(location);
+			uniformHandles.get(program).push(handle);
+			return handle;
 		},
 		getActiveAttrib(program, index, bufSize, length_ptr, size_ptr, type_ptr, name_ptr) {
 			const info = gl.getActiveAttrib(handles.get(program), index);
