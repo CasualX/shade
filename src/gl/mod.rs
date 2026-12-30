@@ -19,6 +19,7 @@ mod draw;
 mod framebuffer;
 mod generation;
 mod shader;
+mod state;
 mod texture2d;
 mod objects;
 
@@ -30,6 +31,7 @@ pub struct GlGraphics {
 	texture2d_default: GLuint,
 	dynamic_vao: GLuint,
 	drawing: bool,
+	draw_state: state::DrawState,
 	draw_begin: time::Instant,
 	metrics: crate::DrawMetrics,
 	framebuffers: framebuffer::Framebuffers,
@@ -65,6 +67,7 @@ impl GlGraphics {
 			texture2d_default,
 			dynamic_vao,
 			drawing: false,
+			draw_state: Default::default(),
 			draw_begin: time::Instant::now(),
 			metrics: Default::default(),
 			framebuffers: Default::default(),
@@ -133,6 +136,7 @@ impl crate::IGraphics for GlGraphics {
 
 		let mut buffer = 0;
 		gl_check!(gl::GenBuffers(1, &mut buffer));
+		self.draw_state.buffer_created(buffer);
 		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buffer));
 		let gl_usage = match usage {
 			crate::BufferUsage::Static => gl::STATIC_DRAW,
@@ -161,14 +165,16 @@ impl crate::IGraphics for GlGraphics {
 
 		let mut buffer = 0;
 		gl_check!(gl::GenBuffers(1, &mut buffer));
-		gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, buffer));
+		self.draw_state.buffer_created(buffer);
+		// Upload without changing the active VAO's element buffer binding.
+		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, buffer));
 		let gl_usage = match usage {
 			crate::BufferUsage::Static => gl::STATIC_DRAW,
 			crate::BufferUsage::Dynamic => gl::DYNAMIC_DRAW,
 			crate::BufferUsage::Stream => gl::STREAM_DRAW,
 		};
-		gl_check!(gl::BufferData(gl::ELEMENT_ARRAY_BUFFER, alloc_size as GLsizeiptr, ptr::null::<GLvoid>(), gl_usage));
-		gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, 0));
+		gl_check!(gl::BufferData(gl::COPY_WRITE_BUFFER, alloc_size as GLsizeiptr, ptr::null::<GLvoid>(), gl_usage));
+		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, 0));
 
 		Box::new(GlIndexBuffer { generation: self.generation, buffer, size, _usage: usage, ty })
 	}
@@ -178,9 +184,9 @@ impl crate::IGraphics for GlGraphics {
 		let size = mem::size_of_val(data);
 		debug_assert!(offset + size <= buf.size, "Index buffer write out of bounds: {}..{} > {}", offset, offset + size, buf.size);
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
-		gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, buf.buffer));
-		gl_check!(gl::BufferSubData(gl::ELEMENT_ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr() as *const _));
-		gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, 0));
+		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, buf.buffer));
+		gl_check!(gl::BufferSubData(gl::COPY_WRITE_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr() as *const _));
+		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, 0));
 	}
 
 	fn shader_compile(&mut self, interface: &mut dyn crate::IShaderInterface, name: &str, defines: &[crate::ShaderDefine<'_>]) -> Box<dyn crate::ShaderProgram> {

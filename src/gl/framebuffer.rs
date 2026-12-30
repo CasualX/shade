@@ -168,6 +168,7 @@ pub(super) fn begin(this: &mut GlGraphics, args: &BeginArgs) {
 pub(super) fn end(this: &mut GlGraphics) {
 	let state = &mut this.framebuffers;
 	let target = state.target.take().expect("No active render pass");
+	this.draw_state.finish();
 	if state.resolve {
 		state.msaa.as_ref().unwrap().resolve(target);
 	}
@@ -243,6 +244,7 @@ pub(super) fn present(this: &mut GlGraphics, texture: &dyn Texture2D, viewport: 
 	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
+	this.draw_state.finish();
 	this.drawing = false;
 	this.presenter = Some(presenter);
 }

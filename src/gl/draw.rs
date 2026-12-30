@@ -1,189 +1,5 @@
 use super::*;
 
-fn gl_draw_mask(mask: &crate::DrawMask) {
-	let red = if mask.red { gl::TRUE } else { gl::FALSE };
-	let green = if mask.green { gl::TRUE } else { gl::FALSE };
-	let blue = if mask.blue { gl::TRUE } else { gl::FALSE };
-	let alpha = if mask.alpha { gl::TRUE } else { gl::FALSE };
-	gl_check!(gl::ColorMask(red, green, blue, alpha));
-	let depth = if mask.depth { gl::TRUE } else { gl::FALSE };
-	gl_check!(gl::DepthMask(depth));
-}
-
-fn gl_blend(blend_mode: crate::BlendMode) {
-	struct GlBlend {
-		src_rgb: GLenum,
-		dst_rgb: GLenum,
-		src_alpha: GLenum,
-		dst_alpha: GLenum,
-		equation: GLenum,
-	}
-	let p = match blend_mode {
-		crate::BlendMode::Solid => {
-			gl_check!(gl::Disable(gl::BLEND));
-			return;
-		},
-		crate::BlendMode::Alpha => GlBlend {
-			src_rgb: gl::SRC_ALPHA,
-			dst_rgb: gl::ONE_MINUS_SRC_ALPHA,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE_MINUS_SRC_ALPHA,
-			equation: gl::FUNC_ADD,
-		},
-		crate::BlendMode::PremultipliedAlpha => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ONE_MINUS_SRC_ALPHA,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE_MINUS_SRC_ALPHA,
-			equation: gl::FUNC_ADD,
-		},
-		crate::BlendMode::Additive => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ONE,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE,
-			equation: gl::FUNC_ADD,
-		},
-		crate::BlendMode::Lighten => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ONE,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE,
-			equation: gl::MAX,
-		},
-		crate::BlendMode::Screen => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ONE_MINUS_SRC_COLOR,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE_MINUS_SRC_COLOR,
-			equation: gl::FUNC_ADD,
-		},
-		crate::BlendMode::Darken => GlBlend {
-			src_rgb: gl::ONE,
-			dst_rgb: gl::ONE,
-			src_alpha: gl::ONE,
-			dst_alpha: gl::ONE,
-			equation: gl::MIN,
-		},
-		crate::BlendMode::Multiply => GlBlend {
-			src_rgb: gl::DST_COLOR,
-			dst_rgb: gl::ZERO,
-			src_alpha: gl::DST_COLOR,
-			dst_alpha: gl::ZERO,
-			equation: gl::FUNC_ADD,
-		},
-	};
-	gl_check!(gl::Enable(gl::BLEND));
-	gl_check!(gl::BlendFuncSeparate(p.src_rgb, p.dst_rgb, p.src_alpha, p.dst_alpha));
-	gl_check!(gl::BlendEquation(p.equation));
-}
-
-fn gl_depth_test(depth_test: Option<crate::Compare>) {
-	if let Some(depth_test) = depth_test {
-		let func = gl_depth_func(depth_test);
-		gl_check!(gl::Enable(gl::DEPTH_TEST));
-		gl_check!(gl::DepthFunc(func));
-	}
-	else {
-		gl_check!(gl::Disable(gl::DEPTH_TEST));
-	}
-}
-
-fn gl_cull_face(cull_mode: Option<crate::CullMode>) {
-	if let Some(cull_mode) = cull_mode {
-		let mode = match cull_mode {
-			crate::CullMode::CCW => gl::FRONT,
-			crate::CullMode::CW => gl::BACK,
-		};
-		gl_check!(gl::Enable(gl::CULL_FACE));
-		gl_check!(gl::CullFace(mode));
-	}
-	else {
-		gl_check!(gl::Disable(gl::CULL_FACE));
-	}
-}
-
-fn gl_scissor(scissor: &Option<cvmath::Bounds2<i32>>) {
-	if let Some(scissor) = scissor {
-		gl_check!(gl::Enable(gl::SCISSOR_TEST));
-		gl_check!(gl::Scissor(scissor.mins.x, scissor.mins.y, scissor.width(), scissor.height()));
-	}
-	else {
-		gl_check!(gl::Disable(gl::SCISSOR_TEST));
-	}
-}
-
-fn gl_attribute_uses_integer_input(ty: GLenum) -> bool {
-	matches!(ty,
-		| gl::INT
-		| gl::INT_VEC2
-		| gl::INT_VEC3
-		| gl::INT_VEC4
-		| gl::UNSIGNED_INT
-		| gl::UNSIGNED_INT_VEC2
-		| gl::UNSIGNED_INT_VEC3
-		| gl::UNSIGNED_INT_VEC4
-	)
-}
-
-fn gl_attributes(shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>]) -> u32 {
-	let mut enabled_attribs = 0u32;
-	for vb in data {
-		let buf = objects::vertex_buffer(vb.buffer);
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buf.buffer));
-
-		let layout = buf.layout;
-		for attr in layout.attributes {
-			let Some(attrib) = shader.attribs.get(attr.name) else { continue };
-			enabled_attribs |= 1 << attrib.location;
-			gl_check!(gl::EnableVertexAttribArray(attrib.location));
-
-			let size = attr.format.size() as GLint;
-			let normalized = if attr.format.is_normalized() { gl::TRUE } else { gl::FALSE };
-			let type_ = match attr.format.ty() {
-				crate::VertexAttributeType::F32 => gl::FLOAT,
-				crate::VertexAttributeType::F64 => gl::FLOAT,
-				crate::VertexAttributeType::I32 => gl::INT,
-				crate::VertexAttributeType::U32 => gl::UNSIGNED_INT,
-				crate::VertexAttributeType::I16 => gl::SHORT,
-				crate::VertexAttributeType::U16 => gl::UNSIGNED_SHORT,
-				crate::VertexAttributeType::I8 => gl::BYTE,
-				crate::VertexAttributeType::U8 => gl::UNSIGNED_BYTE,
-			};
-			let ptr = attr.offset as usize as *const GLvoid;
-			if gl_attribute_uses_integer_input(attrib.ty) {
-				debug_assert!(!attr.format.is_normalized(), "Integer shader attribute {} cannot use normalized vertex format {:?}", attr.name, attr.format);
-				gl_check!(gl::VertexAttribIPointer(attrib.location, size, type_, layout.size as i32, ptr));
-			}
-			else {
-				gl_check!(gl::VertexAttribPointer(attrib.location, size, type_, normalized, layout.size as i32, ptr));
-			}
-
-			let divisor = match vb.divisor {
-				crate::VertexDivisor::PerVertex => 0,
-				crate::VertexDivisor::PerInstance => 1,
-			};
-			gl_check!(gl::VertexAttribDivisor(attrib.location, divisor));
-		}
-	}
-	gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, 0));
-
-	// Assert that all attributes are bound
-	#[cfg(debug_assertions)]
-	for (name, attr) in &shader.attribs {
-		assert!(enabled_attribs & (1 << attr.location) != 0, "Attribute {} not bound in shader {}", name, shader.program);
-	}
-	return enabled_attribs;
-}
-
-fn gl_attributes_disable(enabled_attribs: u32) {
-	for i in 0..32 {
-		if enabled_attribs & (1 << i) != 0 {
-			gl_check!(gl::DisableVertexAttribArray(i as u32));
-		}
-	}
-}
-
 struct GlUniformSetter<'a> {
 	shader: &'a GlShaderProgram,
 	this: &'a GlGraphics,
@@ -330,38 +146,17 @@ impl<'a> crate::UniformSetter for GlUniformSetter<'a> {
 
 pub fn clear(this: &mut GlGraphics, args: &crate::ClearArgs) {
 	if !this.drawing {
-		panic!("{}: called outside of an active draw call", name_of(&clear));
+		panic!("{}: called outside an active render pass", name_of(&clear));
 	}
 
-	gl_scissor(&args.scissor);
-
-	let mut mask = 0;
-	if let Some(color) = args.color {
-		gl_check!(gl::ColorMask(gl::TRUE, gl::TRUE, gl::TRUE, gl::TRUE));
-		gl_check!(gl::ClearColor(color.x, color.y, color.z, color.w));
-		mask |= gl::COLOR_BUFFER_BIT;
-	}
-	if let Some(depth) = args.depth {
-		gl_check!(gl::DepthMask(gl::TRUE));
-		gl_check!(gl::ClearDepthf(depth));
-		mask |= gl::DEPTH_BUFFER_BIT;
-	}
-	if let Some(stencil) = args.stencil{
-		gl_check!(gl::StencilMask(0xff));
-		gl_check!(gl::ClearStencil(stencil as GLint));
-		mask |= gl::STENCIL_BUFFER_BIT;
-	}
-	gl_check!(gl::Clear(mask));
+	this.draw_state.clear(args);
 }
 
 pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 	if !this.drawing {
-		panic!("{}: called outside of an active draw call", name_of(&clear));
+		panic!("{}: called outside an active render pass", name_of(&arrays));
 	}
 
-	for (i, data) in args.vertices.iter().enumerate() {
-		let _ = (i, objects::vertex_buffer(data.buffer));
-	}
 	let shader = objects::shader_program(args.shader);
 
 	assert!(args.vertex_end >= args.vertex_start, "{}: vertex_end ({}) < vertex_start ({})", name_of(&arrays), args.vertex_end, args.vertex_start);
@@ -370,15 +165,12 @@ pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 		return;
 	}
 
-	gl_draw_mask(&args.mask);
-	gl_blend(args.blend_mode);
-	gl_depth_test(args.depth_test);
-	gl_cull_face(args.cull_mode);
-	gl_scissor(&args.scissor);
-
-	gl_check!(gl::UseProgram(shader.program));
-	gl_check!(gl::BindVertexArray(this.dynamic_vao));
-	let enabled_attribs = gl_attributes(shader, args.vertices);
+	this.draw_state.apply_mask(args.mask);
+	this.draw_state.apply_blend_mode(args.blend_mode);
+	this.draw_state.apply_depth_test(args.depth_test);
+	this.draw_state.apply_cull_mode(args.cull_mode);
+	this.draw_state.apply_scissor(args.scissor);
+	this.draw_state.bind(this.dynamic_vao, shader, args.vertices, 0);
 
 	let ref mut set = GlUniformSetter { shader, this };
 	for uniforms in args.uniforms {
@@ -395,38 +187,28 @@ pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 	else {
 		gl_check!(gl::DrawArrays(mode, args.vertex_start as i32, (args.vertex_end - args.vertex_start) as i32));
 	}
-
-	gl_attributes_disable(enabled_attribs);
-	gl_check!(gl::BindVertexArray(0));
-	gl_check!(gl::UseProgram(0));
 }
 
 pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
 	if !this.drawing {
-		panic!("{}: called outside of an active draw call", name_of(&clear));
+		panic!("{}: called outside an active render pass", name_of(&indexed));
 	}
 
-	for (i, data) in args.vertices.iter().enumerate() {
-		let _ = (i, objects::vertex_buffer(data.buffer));
-	}
 	let ib = objects::index_buffer(args.indices);
 	let shader = objects::shader_program(args.shader);
+
 	assert!(args.index_end >= args.index_start, "{}: index_end ({}) < index_start ({})", name_of(&indexed), args.index_end, args.index_start);
 	this.metrics.record_draw(args.index_end - args.index_start, args.instances);
 	if args.index_start == args.index_end {
 		return;
 	}
 
-	gl_draw_mask(&args.mask);
-	gl_blend(args.blend_mode);
-	gl_depth_test(args.depth_test);
-	gl_cull_face(args.cull_mode);
-	gl_scissor(&args.scissor);
-
-	gl_check!(gl::UseProgram(shader.program));
-	gl_check!(gl::BindVertexArray(this.dynamic_vao));
-	gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, ib.buffer));
-	gl_attributes(shader, args.vertices);
+	this.draw_state.apply_mask(args.mask);
+	this.draw_state.apply_blend_mode(args.blend_mode);
+	this.draw_state.apply_depth_test(args.depth_test);
+	this.draw_state.apply_cull_mode(args.cull_mode);
+	this.draw_state.apply_scissor(args.scissor);
+	this.draw_state.bind(this.dynamic_vao, shader, args.vertices, ib.buffer);
 
 	let ref mut set = GlUniformSetter { shader, this };
 	for uniforms in args.uniforms {
@@ -449,8 +231,4 @@ pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
 	else {
 		gl_check!(gl::DrawElements(mode, count as i32, type_, offset as *const GLvoid));
 	}
-
-	gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, 0));
-	gl_check!(gl::BindVertexArray(0));
-	gl_check!(gl::UseProgram(0));
 }
