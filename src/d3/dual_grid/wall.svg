@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 432" width="100%" style="max-width:760px;display:block;margin:1em 0" role="img" aria-labelledby="wall-title wall-desc" font-family="system-ui, sans-serif" text-anchor="middle">
+<title id="wall-title">From wall cells to dual tiles</title>
+<desc id="wall-desc">A five by five map has a cross-shaped wall with two extra branches and a detached cell. The dual grid passes through the cell centers. Orange squares mark the identical corners at (2, 3) and (4, 3).</desc>
+<defs>
+<pattern id="wall-brick" patternUnits="userSpaceOnUse" width="13" height="13" viewBox="0 0 25 25">
+<rect width="25" height="25" fill="#0b766f"/>
+<path d="M0 0H25V12.5H0Z" fill="#fff" opacity=".045"/>
+<path d="M0 12.5H25M0 24.5H25M6.25 0V12.5M18.75 12.5V25" fill="none" stroke="#034f50" stroke-opacity=".48" stroke-width="1"/>
+</pattern>
+<g id="wall-corner">
+<path d="M-50 0H0V-50H-13V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H-13V-50M0 0L-13 -13M-25 0V-13M0 -25H-13M-50 0V-13M0 -50H-13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+<g id="wall-inside">
+<path d="M-50 0H0V50H13V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H13V50M0 0L13 -13M-25 0V-13M0 25H13M-50 0V-13M0 50H13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+<g id="wall-edge">
+<path d="M-50 0H50V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H50M-50 0V-13M-25 0V-13M0 0V-13M25 0V-13M50 0V-13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+<g id="wall-rim" transform="scale(.52)">
+<g transform="translate(200 0)"><use href="#wall-corner" transform="rotate(180)"/></g>
+<g transform="translate(300 0)"><use href="#wall-corner" transform="rotate(270)"/></g>
+<g transform="translate(200 100)"><use href="#wall-edge" transform="rotate(90)"/></g>
+<g transform="translate(300 100)"><use href="#wall-inside" transform="rotate(180)"/></g>
+<g transform="translate(400 100)"><use href="#wall-corner" transform="rotate(270)"/></g>
+<g transform="translate(0 200)"><use href="#wall-corner" transform="rotate(180)"/></g>
+<g transform="translate(100 200)"><use href="#wall-edge" transform="rotate(180)"/></g>
+<g transform="translate(200 200)"><use href="#wall-inside" transform="rotate(90)"/></g>
+<g transform="translate(400 200)"><use href="#wall-inside" transform="rotate(180)"/></g>
+<g transform="translate(500 200)"><use href="#wall-corner" transform="rotate(270)"/></g>
+<g transform="translate(0 300)"><use href="#wall-corner" transform="rotate(90)"/></g>
+<g transform="translate(100 300)"><use href="#wall-edge"/></g>
+<g transform="translate(200 300)"><use href="#wall-inside"/></g>
+<g transform="translate(300 300)"><use href="#wall-inside" transform="rotate(270)"/></g>
+<g transform="translate(400 300)"><use href="#wall-inside"/></g>
+<g transform="translate(500 300)"><use href="#wall-edge" transform="rotate(270)"/></g>
+<g transform="translate(200 400)"><use href="#wall-corner" transform="rotate(90)"/></g>
+<g transform="translate(300 400)"><use href="#wall-corner"/><use href="#wall-corner" transform="rotate(180)"/></g>
+<g transform="translate(400 400)"><use href="#wall-corner" transform="rotate(90)"/><use href="#wall-corner" transform="rotate(270)"/></g>
+<g transform="translate(500 400)"><use href="#wall-corner"/></g>
+<g transform="translate(300 500)"><use href="#wall-corner" transform="rotate(90)"/></g>
+<g transform="translate(400 500)"><use href="#wall-corner"/></g>
+</g>
+</defs>
+<rect width="760" height="432" rx="12" fill="#f3f6f9"/>
+<text x="190" y="29" fill="#18324a" font-size="18" font-weight="650">Wall cells</text><text x="570" y="29" fill="#18324a" font-size="18" font-weight="650">Dual grid</text>
+<g transform="translate(66 94)">
+<rect x="0" y="0" width="260" height="260" fill="#fff"/>
+<path d="M104 0h52v52h52v52h52v104h-52v-52h-52v52h-52v-52H0v-52h104ZM156 208h52v52h-52Z" fill="url(#wall-brick)"/>
+<use href="#wall-rim"/>
+<path d="M104 0h52v52h52v52h52v104h-52v-52h-52v52h-52v-52H0v-52h104ZM156 208h52v52h-52Z" fill="none" stroke="#134655" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M0 0v260M0 0h260M52 0v260M0 52h260M104 0v260M0 104h260M156 0v260M0 156h260M208 0v260M0 208h260M260 0v260M0 260h260" stroke="#89a3b6" fill="none" stroke-opacity="0.9"/>
+<text x="26" y="-10" fill="#415970" font-size="15">0</text><text x="-14" y="31" fill="#415970" font-size="15">0</text>
+<text x="78" y="-10" fill="#415970" font-size="15">1</text><text x="-14" y="83" fill="#415970" font-size="15">1</text>
+<text x="130" y="-10" fill="#415970" font-size="15">2</text><text x="-14" y="135" fill="#415970" font-size="15">2</text>
+<text x="182" y="-10" fill="#415970" font-size="15">3</text><text x="-14" y="187" fill="#415970" font-size="15">3</text>
+<text x="234" y="-10" fill="#415970" font-size="15">4</text><text x="-14" y="239" fill="#415970" font-size="15">4</text>
+<circle cx="26" cy="26" r="3" fill="#b0c1ce"/><circle cx="78" cy="26" r="3" fill="#b0c1ce"/><circle cx="130" cy="26" r="3" fill="#c2faf0"/><circle cx="182" cy="26" r="3" fill="#b0c1ce"/><circle cx="234" cy="26" r="3" fill="#b0c1ce"/>
+<circle cx="26" cy="78" r="3" fill="#b0c1ce"/><circle cx="78" cy="78" r="3" fill="#b0c1ce"/><circle cx="130" cy="78" r="3" fill="#c2faf0"/><circle cx="182" cy="78" r="3" fill="#c2faf0"/><circle cx="234" cy="78" r="3" fill="#b0c1ce"/>
+<circle cx="26" cy="130" r="3" fill="#c2faf0"/><circle cx="78" cy="130" r="3" fill="#c2faf0"/><circle cx="130" cy="130" r="3" fill="#c2faf0"/><circle cx="182" cy="130" r="3" fill="#c2faf0"/><circle cx="234" cy="130" r="3" fill="#c2faf0"/>
+<circle cx="26" cy="182" r="3" fill="#b0c1ce"/><circle cx="78" cy="182" r="3" fill="#b0c1ce"/><circle cx="130" cy="182" r="3" fill="#c2faf0"/><circle cx="182" cy="182" r="3" fill="#b0c1ce"/><circle cx="234" cy="182" r="3" fill="#c2faf0"/>
+<circle cx="26" cy="234" r="3" fill="#b0c1ce"/><circle cx="78" cy="234" r="3" fill="#b0c1ce"/><circle cx="130" cy="234" r="3" fill="#b0c1ce"/><circle cx="182" cy="234" r="3" fill="#c2faf0"/><circle cx="234" cy="234" r="3" fill="#b0c1ce"/>
+</g>
+<g transform="translate(446 94)">
+<rect x="0" y="0" width="260" height="260" fill="#fff"/>
+<path d="M104 0h52v52h52v52h52v104h-52v-52h-52v52h-52v-52H0v-52h104ZM156 208h52v52h-52Z" fill="url(#wall-brick)"/>
+<use href="#wall-rim"/>
+<path d="M104 0h52v52h52v52h52v104h-52v-52h-52v52h-52v-52H0v-52h104ZM156 208h52v52h-52Z" fill="none" stroke="#134655" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M0 0v260M0 0h260M52 0v260M0 52h260M104 0v260M0 104h260M156 0v260M0 156h260M208 0v260M0 208h260M260 0v260M0 260h260" stroke="#89a3b6" fill="none" stroke-opacity="0.48"/>
+<text x="0" y="-36" fill="#415970" font-size="15">0</text><text x="-40" y="5" fill="#415970" font-size="15">0</text>
+<text x="52" y="-36" fill="#415970" font-size="15">1</text><text x="-40" y="57" fill="#415970" font-size="15">1</text>
+<text x="104" y="-36" fill="#415970" font-size="15">2</text><text x="-40" y="109" fill="#415970" font-size="15">2</text>
+<text x="156" y="-36" fill="#415970" font-size="15">3</text><text x="-40" y="161" fill="#415970" font-size="15">3</text>
+<text x="208" y="-36" fill="#415970" font-size="15">4</text><text x="-40" y="213" fill="#415970" font-size="15">4</text>
+<text x="260" y="-36" fill="#415970" font-size="15">5</text><text x="-40" y="265" fill="#415970" font-size="15">5</text>
+<path d="M-26 -26v312M-26 -26h312M26 -26v312M-26 26h312M78 -26v312M-26 78h312M130 -26v312M-26 130h312M182 -26v312M-26 182h312M234 -26v312M-26 234h312M286 -26v312M-26 286h312" fill="none" stroke="#de701e" stroke-width="1.7" stroke-dasharray="5 3"/>
+<rect x="78" y="130" width="52" height="52" fill="none" stroke="#fff" stroke-width="5"/><rect x="78" y="130" width="52" height="52" fill="none" stroke="#ea6419" stroke-width="3"/><circle cx="104" cy="156" r="6" fill="#e66218" stroke="#fff" stroke-width="2"/>
+<rect x="182" y="130" width="52" height="52" fill="none" stroke="#fff" stroke-width="5"/><rect x="182" y="130" width="52" height="52" fill="none" stroke="#ea6419" stroke-width="3"/><circle cx="208" cy="156" r="6" fill="#e66218" stroke="#fff" stroke-width="2"/>
+</g>
+<path d="M353 224h44m-9 -9 9 9-9 9" stroke="#61778b" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+<text x="196" y="411" fill="#415970" font-size="15">5 × 5 cells · 11 filled</text><text x="576" y="411" fill="#415970" font-size="15">6 × 6 tiles · 36 intersections</text>
+</svg>

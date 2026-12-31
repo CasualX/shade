@@ -25,6 +25,10 @@ impl TVertex2 for MockVertex {
 	fn position(&self) -> Vec2f {
 		self.pos
 	}
+	#[inline]
+	fn with_position(self, pos: cvmath::Vec2f) -> Self {
+		MockVertex { pos, ..self }
+	}
 }
 
 impl ToVertex<MockVertex> for () {

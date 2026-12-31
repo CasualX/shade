@@ -125,11 +125,22 @@ macro_rules! TVertex {
 /// Common attributes for 2D vertices.
 pub trait TVertex2: TVertex {
 	fn position(&self) -> cvmath::Vec2f;
+	fn with_position(self, pos: cvmath::Vec2f) -> Self;
 }
 
 /// Common attributes for 3D vertices.
 pub trait TVertex3: TVertex {
 	fn position(&self) -> cvmath::Vec3f;
+	fn with_position(self, v: cvmath::Vec3f) -> Self;
+
+	/// Transforms the vertex position.
+	///
+	/// If the vertex also stores a normal, override this method to transform it with the supplied normal matrix.
+	#[inline]
+	fn transform(self, transform: cvmath::Transform3f, normal: cvmath::Mat3f) -> Self {
+		#![allow(unused_variables)]
+		self.with_position(transform * self.position())
+	}
 }
 
 /// VertexAttribute size.

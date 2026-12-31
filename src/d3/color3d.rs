@@ -23,6 +23,10 @@ impl TVertex3 for ColorVertex3 {
 	fn position(&self) -> cvmath::Vec3f {
 		self.pos
 	}
+	#[inline]
+	fn with_position(self, pos: cvmath::Vec3f) -> Self {
+		ColorVertex3 { pos, ..self }
+	}
 }
 
 #[derive(Copy, Clone, Debug, Default, dataview::Pod)]
@@ -49,6 +53,10 @@ impl TVertex3 for ColorVertexN {
 	#[inline]
 	fn position(&self) -> cvmath::Vec3f {
 		self.pos
+	}
+	#[inline]
+	fn with_position(self, pos: cvmath::Vec3f) -> Self {
+		ColorVertexN { pos, ..self }
 	}
 }
 

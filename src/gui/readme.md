@@ -20,7 +20,7 @@ The application state is defined by the [`AppState`](AppState) trait, and is imp
 
 Data is provided by implementing the [`prop`](AppState::prop) method, which given a [`PropKey`](struct@PropKey) provides the corresponding data to the given callback as `&dyn Any`.
 
-Widgets receive [`InputEvent`](InputEvent) values from the scene and can emit semantic [`UserEvent`](UserEvent) values to [`emit`](AppState::emit). Emitted events can carry additional context such as which widget emitted the event and any other data.
+Widgets receive [`InputEvent`] values from the scene and call [`AppState::emit`] to send events that implement [`AppEvent`]. An event can carry additional context, such as which widget emitted it.
 
 To manage the application state, sections can be scoped with [`scope`](AppState::scope) and [`scope_mut`](AppState::scope_mut), PropKeys only need  to be unique within their scope, and the same PropKey can be reused in different scopes. This allows for better organization of the application state, and for reusing widgets with the same PropKeys in different parts of the UI tree.
 

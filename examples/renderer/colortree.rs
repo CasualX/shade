@@ -26,6 +26,10 @@ impl shade::TVertex3 for Vertex {
 	fn position(&self) -> cvmath::Vec3<f32> {
 		self.position
 	}
+	#[inline]
+	fn with_position(self, position: cvmath::Vec3f) -> Self {
+		Vertex { position, ..self }
+	}
 }
 
 const COMMON: &str = r#"

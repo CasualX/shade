@@ -177,7 +177,7 @@ impl Default for TextureProps {
 impl TextureProps {
 	/// Binds the texture properties to the specified image.
 	///
-	/// Create the texture using [`Graphics::image`] with the returned value.
+	/// Pass a reference to the returned tuple to [`IGraphics::image`](IGraphics#method.image) to create the texture.
 	#[inline]
 	pub fn bind<'a, T>(&'a self, texture: &'a T) -> (&'a T, &'a TextureProps) where (&'a T, &'a TextureProps): ImageToTexture {
 		(texture, self)

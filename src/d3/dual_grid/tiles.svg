@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 716" width="100%" style="max-width:760px;display:block;margin:1em 0" role="img" aria-labelledby="tiles-title tiles-desc" font-family="system-ui, sans-serif" text-anchor="middle">
+<title id="tiles-title">The 16 models in mask order</title>
+<desc id="tiles-desc">Read left to right, then top to bottom. Each filled quarter has weight 1 at top left, 2 at top right, 4 at bottom right or 8 at bottom left. The models are indexed by the sum of their filled weights, from 0 to 15.</desc>
+<defs>
+<pattern id="tiles-brick" patternUnits="userSpaceOnUse" width="31" height="31" viewBox="0 0 25 25">
+<rect width="25" height="25" fill="#0b766f"/>
+<path d="M0 0H25V12.5H0Z" fill="#fff" opacity=".045"/>
+<path d="M0 12.5H25M0 24.5H25M6.25 0V12.5M18.75 12.5V25" fill="none" stroke="#034f50" stroke-opacity=".48" stroke-width="1"/>
+</pattern>
+<g id="tiles-corner">
+<path d="M-50 0H0V-50H-13V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H-13V-50M0 0L-13 -13M-25 0V-13M0 -25H-13M-50 0V-13M0 -50H-13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+<g id="tiles-inside">
+<path d="M-50 0H0V50H13V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H13V50M0 0L13 -13M-25 0V-13M0 25H13M-50 0V-13M0 50H13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+<g id="tiles-edge">
+<path d="M-50 0H50V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H50M-50 0V-13M-25 0V-13M0 0V-13M25 0V-13M50 0V-13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+</defs>
+<rect width="760" height="716" rx="12" fill="#f3f6f9"/>
+<g transform="translate(48 23)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">0</tspan><tspan fill="#7992a5"> · </tspan>Empty</text>
+</g>
+<g transform="translate(228 23)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">1</tspan><tspan fill="#7992a5"> · </tspan>Corner</text>
+</g>
+<g transform="translate(408 23)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 0h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner" transform="rotate(90)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">2</tspan><tspan fill="#7992a5"> · </tspan>Corner</text>
+</g>
+<g transform="translate(588 23)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 0h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-edge"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v-62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62h62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">3</tspan><tspan fill="#7992a5"> · </tspan>Straight</text>
+</g>
+<g transform="translate(48 199)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner" transform="rotate(180)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62h62M62 62v62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">4</tspan><tspan fill="#7992a5"> · </tspan>Corner</text>
+</g>
+<g transform="translate(228 199)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner"/><use href="#tiles-corner" transform="rotate(180)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h62M62 62v62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">5</tspan><tspan fill="#7992a5"> · </tspan>Diagonal</text>
+</g>
+<g transform="translate(408 199)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 0h62v62h-62ZM62 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-edge" transform="rotate(90)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62h62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62v62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">6</tspan><tspan fill="#7992a5"> · </tspan>Straight</text>
+</g>
+<g transform="translate(588 199)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 0h62v62h-62ZM62 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-inside"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v-62M62 62h62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v62M62 62h-62"/>
+<rect x="0" y="0" width="124" height="124" stroke="#ea6419" stroke-width="3" fill="none"/>
+<text x="62" y="148" font-size="16" fill="#ad420a"><tspan font-weight="750">7</tspan><tspan fill="#7992a5"> · </tspan>Inside corner</text>
+</g>
+<g transform="translate(48 375)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner" transform="rotate(270)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">8</tspan><tspan fill="#7992a5"> · </tspan>Corner</text>
+</g>
+<g transform="translate(228 375)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-edge" transform="rotate(270)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62h-62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62v62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">9</tspan><tspan fill="#7992a5"> · </tspan>Straight</text>
+</g>
+<g transform="translate(408 375)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 0h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-corner" transform="rotate(90)"/><use href="#tiles-corner" transform="rotate(270)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h62M62 62v62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">10</tspan><tspan fill="#7992a5"> · </tspan>Diagonal</text>
+</g>
+<g transform="translate(588 375)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 0h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-inside" transform="rotate(270)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v-62M62 62h-62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62h62M62 62v62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">11</tspan><tspan fill="#7992a5"> · </tspan>Inside corner</text>
+</g>
+<g transform="translate(48 551)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 62h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-edge" transform="rotate(180)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62h62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">12</tspan><tspan fill="#7992a5"> · </tspan>Straight</text>
+</g>
+<g transform="translate(228 551)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 62h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-inside" transform="rotate(180)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v62M62 62h-62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">13</tspan><tspan fill="#7992a5"> · </tspan>Inside corner</text>
+</g>
+<g transform="translate(408 551)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M62 0h62v62h-62ZM62 62h62v62h-62ZM0 62h62v62h-62Z"/><g transform="translate(62 62) scale(1.24)"><use href="#tiles-inside" transform="rotate(90)"/></g><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62h62M62 62v62" stroke="#6fafa7" stroke-dasharray="3 4"/><path stroke="#134655" stroke-width="3" d="M62 62v-62M62 62h-62"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">14</tspan><tspan fill="#7992a5"> · </tspan>Inside corner</text>
+</g>
+<g transform="translate(588 551)">
+<rect x="0" y="0" width="124" height="124" fill="#fff" stroke="#a3b7c8"/><path fill="url(#tiles-brick)" d="M0 0h62v62h-62ZM62 0h62v62h-62ZM62 62h62v62h-62ZM0 62h62v62h-62Z"/><path d="M0 62H124M62 0V124" stroke="#a9bfce" stroke-dasharray="3 4"/><path d="M62 62v-62M62 62h62M62 62v62M62 62h-62" stroke="#6fafa7" stroke-dasharray="3 4"/>
+<text x="62" y="148" font-size="16" fill="#18324a"><tspan font-weight="750">15</tspan><tspan fill="#7992a5"> · </tspan>Solid</text>
+</g>
+</svg>

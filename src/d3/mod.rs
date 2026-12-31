@@ -20,6 +20,7 @@ pub mod submesh;
 pub mod axes;
 pub mod frustum;
 pub mod icosahedron;
+pub mod dual_grid;
 
 /// Computes the axis-aligned bounding box for the given vertices.
 #[inline]

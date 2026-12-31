@@ -25,6 +25,10 @@ impl TVertex3 for TexturedVertexN {
 	fn position(&self) -> cvmath::Vec3<f32> {
 		self.pos
 	}
+	#[inline]
+	fn with_position(self, pos: cvmath::Vec3f) -> Self {
+		TexturedVertexN { pos, ..self }
+	}
 }
 
 #[derive(Clone, Debug, PartialEq)]

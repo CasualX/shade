@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" width="100%" style="max-width:760px;display:block;margin:1em 0" role="img" aria-labelledby="model-title model-desc" font-family="system-ui, sans-serif" text-anchor="middle">
+<title id="model-title">One unit square and the piece for mask 7</title>
+<desc id="model-desc">Both squares have an orange dot at the center, (0, 0). X runs from minus half to plus half going right. Y runs from minus half to plus half going down. Piece 7 leaves the bottom-left quarter empty. Vertex 4 is at the center, where four triangles meet.</desc>
+<defs>
+<pattern id="model-brick" patternUnits="userSpaceOnUse" width="50" height="50" viewBox="0 0 25 25">
+<rect width="25" height="25" fill="#0b766f"/>
+<path d="M0 0H25V12.5H0Z" fill="#fff" opacity=".045"/>
+<path d="M0 12.5H25M0 24.5H25M6.25 0V12.5M18.75 12.5V25" fill="none" stroke="#034f50" stroke-opacity=".48" stroke-width="1"/>
+</pattern>
+<g id="model-inside">
+<path d="M-50 0H0V50H13V-13H-50Z" fill="#54afa0"/>
+<path d="M-50 -13H13V50M0 0L13 -13M-25 0V-13M0 25H13M-50 0V-13M0 50H13" stroke="#0a5758" stroke-width="1.5" fill="none"/>
+</g>
+</defs>
+<rect width="760" height="340" rx="12" fill="#f3f6f9"/>
+<g fill="#18324a" font-size="18" font-weight="650">
+<text x="190" y="32">Coordinates of every piece</text>
+<text x="570" y="32">Vertices of piece 7</text>
+</g>
+<path d="M380 20V320" stroke="#cdd9e1"/>
+<g transform="translate(90 84)">
+<rect width="200" height="200" fill="#fff" stroke="#7992a5" stroke-width="1.5"/>
+<g fill="#18324a" font-size="15" font-family="monospace">
+<text x="0" y="-14">(−0.5, −0.5)</text><text x="200" y="-14">(+0.5, −0.5)</text>
+<text x="0" y="226">(−0.5, +0.5)</text><text x="200" y="226">(+0.5, +0.5)</text>
+</g>
+<path d="M0 100H100V0" fill="none" stroke="#7992a5" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M100 100H226M218 93L226 100L218 107M100 100V226M93 218L100 226L107 218" stroke="#415970" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#415970" font-size="15" font-weight="650">
+<text x="247" y="105">+X</text><text x="100" y="246">+Y</text>
+</g>
+<g fill="#18324a">
+<circle cx="0" cy="0" r="4"/><circle cx="200" cy="0" r="4"/>
+<circle cx="0" cy="200" r="4"/><circle cx="200" cy="200" r="4"/>
+</g>
+<circle cx="100" cy="100" r="8" fill="#e66218" stroke="#fff" stroke-width="2.5"/>
+<text x="63" y="83" fill="#a43d08" font-family="monospace" font-size="17" font-weight="bold">(0, 0)</text>
+</g>
+<g transform="translate(470 84)">
+<path d="M0 100V200H100" fill="none" stroke="#7992a5" stroke-dasharray="4 4"/>
+<path d="M0 0H200V200H100V100H0Z" fill="url(#model-brick)"/>
+<g transform="translate(100 100) scale(2)"><use href="#model-inside"/></g>
+<path d="M0 0H200V200H100V100H0Z" fill="none" stroke="#134655" stroke-width="2"/>
+<path d="M0 0L100 100L200 0M100 100L200 200" fill="none" stroke="#bceae4" stroke-width="2"/>
+<g fill="#18324a" stroke="#fff" stroke-width="2">
+<circle cx="0" cy="0" r="6"/><circle cx="200" cy="0" r="6"/>
+<circle cx="200" cy="200" r="6"/><circle cx="100" cy="200" r="6"/>
+<circle cx="100" cy="100" r="8" fill="#e66218"/><circle cx="0" cy="100" r="6"/>
+</g>
+<g font-size="17" font-weight="700" fill="#18324a">
+<text x="-16" y="-8">0</text><text x="216" y="-8">1</text>
+<text x="216" y="215">2</text><text x="85" y="220">3</text>
+<text x="82" y="124" fill="#a43d08">4</text><text x="-17" y="106">5</text>
+</g>
+</g>
+</svg>
