@@ -3,6 +3,7 @@ use super::*;
 /// Vertex buffer resource.
 pub trait VertexBuffer: Resource {
 	fn layout(&self) -> &'static crate::vertex::VertexLayout;
+	fn len(&self) -> usize;
 }
 
 impl Eq for dyn VertexBuffer + '_ {}
@@ -23,6 +24,7 @@ impl fmt::Debug for dyn VertexBuffer + '_ {
 /// Index buffer resource.
 pub trait IndexBuffer: Resource {
 	fn index_type(&self) -> IndexType;
+	fn len(&self) -> usize;
 }
 
 impl Eq for dyn IndexBuffer + '_ {}

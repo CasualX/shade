@@ -12,7 +12,12 @@ impl crate::Resource for WebGLVertexBuffer {
 	}
 }
 impl crate::VertexBuffer for WebGLVertexBuffer {
-	fn layout(&self) -> &'static crate::VertexLayout { self.layout }
+	fn layout(&self) -> &'static crate::VertexLayout {
+		self.layout
+	}
+	fn len(&self) -> usize {
+		self.size / self.layout.size as usize
+	}
 }
 impl Drop for WebGLVertexBuffer {
 	fn drop(&mut self) {
@@ -32,7 +37,15 @@ impl crate::Resource for WebGLIndexBuffer {
 	}
 }
 impl crate::IndexBuffer for WebGLIndexBuffer {
-	fn index_type(&self) -> crate::IndexType { self.ty }
+	fn index_type(&self) -> crate::IndexType {
+		self.ty
+	}
+	fn len(&self) -> usize {
+		match self.ty {
+			crate::IndexType::U16 => self.size / 2,
+			crate::IndexType::U32 => self.size / 4,
+		}
+	}
 }
 impl Drop for WebGLIndexBuffer {
 	fn drop(&mut self) {

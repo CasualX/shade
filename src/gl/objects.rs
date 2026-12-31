@@ -13,7 +13,12 @@ impl crate::Resource for GlVertexBuffer {
 	}
 }
 impl crate::VertexBuffer for GlVertexBuffer {
-	fn layout(&self) -> &'static crate::VertexLayout { self.layout }
+	fn layout(&self) -> &'static crate::VertexLayout {
+		self.layout
+	}
+	fn len(&self) -> usize {
+		self.size / self.layout.size as usize
+	}
 }
 impl Drop for GlVertexBuffer {
 	fn drop(&mut self) {
@@ -36,7 +41,15 @@ impl crate::Resource for GlIndexBuffer {
 	}
 }
 impl crate::IndexBuffer for GlIndexBuffer {
-	fn index_type(&self) -> crate::IndexType { self.ty }
+	fn index_type(&self) -> crate::IndexType {
+		self.ty
+	}
+	fn len(&self) -> usize {
+		match self.ty {
+			crate::IndexType::U16 => self.size / 2,
+			crate::IndexType::U32 => self.size / 4,
+		}
+	}
 }
 impl Drop for GlIndexBuffer {
 	fn drop(&mut self) {
