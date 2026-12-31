@@ -60,19 +60,10 @@ impl TextMatrix {
 	}
 
 	fn camera(&self, viewport: Bounds2i, time: f32) -> d3::Camera {
-		let aspect_ratio = viewport.width() as f32 / viewport.height().max(1) as f32;
 		let dolly = 0.75 - 0.75 * (time * 0.105).cos();
 		let mut animated_camera = self.camera.clone();
 		animated_camera.radius -= dolly * 0.75;
-		let position = animated_camera.position();
-		let hand = Hand::RH;
-		let view = animated_camera.view_matrix(hand);
-		let clip = Clip::NO;
-		let (near, far) = (0.01, 80.0);
-		let projection = Mat4::perspective(Angle::deg(54.0), aspect_ratio, near, far, (hand, clip));
-		let view_proj = projection * view;
-		let inv_view_proj = view_proj.inverse();
-		d3::Camera { viewport, aspect_ratio, position, near, far, view, projection, view_proj, inv_view_proj, clip }
+		animated_camera.perspective(viewport, Angle::deg(54.0), 0.01, 80.0, (Hand::RH, Clip::NO))
 	}
 
 	fn streams(&self, time: f32) -> Vec<RainStream> {

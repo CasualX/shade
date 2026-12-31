@@ -212,20 +212,7 @@ impl RendererDemo {
 		// Clear the screen
 		shade::clear!(pass, color: Vec4(0.5, 0.2, 0.2, 1.0), depth: 1.0);
 
-		// Camera setup
-		let camera = {
-			let aspect_ratio = viewport.width() as f32 / viewport.height() as f32;
-			let position = self.camera.position();
-			let hand = Hand::RH;
-			let view = self.camera.view_matrix(hand);
-			let clip = Clip::NO;
-			let (near, far) = (0.1, 1000.0);
-			let fov_y = Angle::deg(90.0);
-			let projection = Mat4::perspective(fov_y, aspect_ratio, near, far, (hand, clip));
-			let view_proj = projection * view;
-			let inv_view_proj = view_proj.inverse();
-			shade::d3::Camera { viewport, aspect_ratio, position, near, far, view, projection, view_proj, inv_view_proj, clip }
-		};
+		let camera = self.camera.perspective(viewport, Angle::deg(90.0), 0.1, 1000.0, (Hand::RH, Clip::NO));
 
 		// Draw the scene
 		let mut count = 0;

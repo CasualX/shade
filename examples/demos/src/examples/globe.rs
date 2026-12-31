@@ -142,7 +142,6 @@ pub fn create(g: &mut dyn shade::IGraphics, assets: &dyn AssetLoader) -> Box<dyn
 }
 
 struct Globe {
-	screen_size: Vec2i,
 	camera: shade::d3::ArcballCamera,
 	globe: GlobeRenderable,
 	auto_rotate: bool,
@@ -157,7 +156,6 @@ impl Globe {
 		let globe = GlobeRenderable::create(g, assets);
 		let camera = shade::d3::ArcballCamera::new(Vec3(0.0, 3.2, 1.8), Vec3::ZERO, Vec3f::Z);
 		Globe {
-			screen_size: Vec2(1, 1),
 			camera,
 			globe,
 			auto_rotate: true,
@@ -167,26 +165,9 @@ impl Globe {
 			middle_click: false,
 		}
 	}
-
-	fn camera(&self, viewport: Bounds2i) -> shade::d3::Camera {
-		let aspect_ratio = self.screen_size.x as f32 / self.screen_size.y as f32;
-		let position = self.camera.position();
-		let hand = Hand::RH;
-		let view = self.camera.view_matrix(hand);
-		let clip = Clip::NO;
-		let (near, far) = (0.1, 100.0);
-		let projection = Mat4::perspective(Angle::deg(45.0), aspect_ratio, near, far, (hand, clip));
-		let view_proj = projection * view;
-		let inv_view_proj = view_proj.inverse();
-		shade::d3::Camera { viewport, aspect_ratio, position, view, near, far, projection, view_proj, inv_view_proj, clip }
-	}
 }
 
 impl DemoInterface for Globe {
-	fn resize(&mut self, size: Vec2i) {
-		self.screen_size = Vec2(size.x, size.y);
-	}
-
 	fn input(&mut self, input: Input, _g: &mut dyn shade::IGraphics, shell: &mut dyn ShellServices) {
 		match input {
 			Input::MouseButton { button: gui::MouseButton::LEFT, pressed, .. } => self.left_click = pressed,
@@ -222,7 +203,7 @@ impl DemoInterface for Globe {
 			let speed = frame.dt * 100.0;
 			self.camera.rotate(-speed, 0.0);
 		}
-		let camera = self.camera(frame.viewport);
+		let camera = self.camera.perspective(frame.viewport, Angle::deg(45.0), 0.1, 100.0, (Hand::RH, Clip::NO));
 		self.globe.draw(&mut pass, &camera);
 	}
 }

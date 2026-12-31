@@ -29,19 +29,6 @@ impl Text3d {
 		Text3d { font, camera, axes, color3d_shader, cursor: Vec2f::ZERO, left_drag: false, right_drag: false }
 	}
 
-	fn camera(&self, viewport: Bounds2i) -> d3::Camera {
-		let aspect_ratio = viewport.width() as f32 / viewport.height() as f32;
-		let position = self.camera.position();
-		let hand = Hand::RH;
-		let view = self.camera.view_matrix(hand);
-		let clip = Clip::NO;
-		let (near, far) = (0.01, 200.0);
-		let projection = Mat4::perspective(Angle::deg(55.0), aspect_ratio, near, far, (hand, clip));
-		let view_proj = projection * view;
-		let inv_view_proj = view_proj.inverse();
-		d3::Camera { viewport, aspect_ratio, position, near, far, view, projection, view_proj, inv_view_proj, clip }
-	}
-
 	fn draw_text(&self, g: &mut shade::RenderPass<'_>, camera: &d3::Camera) {
 		let mut buf = d2::TextBuffer3::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
@@ -156,7 +143,7 @@ impl DemoInterface for Text3d {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let mut pass = frame.begin(g);
 		shade::clear!(pass, color: Vec4(0.08, 0.10, 0.12, 1.0), depth: 1.0);
-		let camera = self.camera(frame.viewport);
+		let camera = self.camera.perspective(frame.viewport, Angle::deg(55.0), 0.01, 200.0, (Hand::RH, Clip::NO));
 		self.axes.draw(&mut pass, &*self.color3d_shader, &camera, &d3::axes::AxesInstance {
 			local: Transform3f::scaling(Vec3f::dup(3.0)),
 			depth_test: Some(shade::Compare::LessEqual),

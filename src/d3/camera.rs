@@ -28,6 +28,34 @@ pub struct Camera {
 	pub clip: Clip,
 }
 
+macro_rules! impl_perspective {
+	($controller:ty) => {
+		impl $controller {
+			/// Builds a perspective [`Camera`] from the current position and orientation.
+			///
+			/// - `fov_y` is the vertical field of view.
+			/// - The aspect ratio comes from `viewport`, treating each dimension as at least one pixel.
+			/// - The clipping distances must satisfy `0 < near < far`.
+			/// - `flags` selects the handedness and clip depth range, for example `(Hand::RH, Clip::NO)` for a right-handed OpenGL scene.
+			#[inline]
+			pub fn perspective(&self, viewport: Bounds2i, fov_y: Anglef, near: f32, far: f32, flags: (Hand, Clip)) -> Camera {
+				let (hand, clip) = flags;
+				let aspect_ratio = viewport.width().max(1) as f32 / viewport.height().max(1) as f32;
+				let position = self.position();
+				let view = self.view_matrix(hand);
+				let projection = Mat4::perspective(fov_y, aspect_ratio, near, far, flags);
+				let view_proj = projection * view;
+				let inv_view_proj = view_proj.inverse();
+				Camera { viewport, aspect_ratio, position, view, near, far, projection, view_proj, inv_view_proj, clip }
+			}
+		}
+	};
+}
+
+impl_perspective!(ArcballCamera);
+impl_perspective!(FirstPersonCamera);
+impl_perspective!(PlanarCamera);
+
 impl Camera {
 	/// Projects a 3D world-space point into 2D viewport-space (in pixels), or returns None if behind the camera.
 	pub fn world_to_viewport(&self, pt: Vec3f) -> Option<Vec2f> {
