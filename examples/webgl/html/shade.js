@@ -36,6 +36,21 @@ export function createWasmAPI(canvas, options) {
 	let encoder = new TextEncoder();
 	let gl = canvas.getContext("webgl2", options);
 
+	// WebGL2 takes offsets and lengths in 32-bit elements. Reuse whole-memory
+	// views until Wasm memory grows and replaces the underlying buffer.
+	let uniformFloats = null;
+	let uniformInts = null;
+	function prepareUniforms(count) {
+		// A zero source length would upload the rest of the view.
+		if (!memory || count === 0) return false;
+		const buffer = memory.buffer;
+		if (uniformFloats?.buffer !== buffer) {
+			uniformFloats = new Float32Array(buffer);
+			uniformInts = new Int32Array(buffer);
+		}
+		return true;
+	}
+
 	function getString(ptr, len) {
 		if (ptr === 0) {
 			return null;
@@ -214,72 +229,72 @@ export function createWasmAPI(canvas, options) {
 			return gl.getAttribLocation(handles.get(program), name);
 		},
 		uniform1fv(location, count, value) {
-			if (!memory) return;
-			gl.uniform1fv(handles.get(location), new Float32Array(memory.buffer, value, count * 1));
+			if (!prepareUniforms(count)) return;
+			gl.uniform1fv(handles.get(location), uniformFloats, value >>> 2, count);
 		},
 		uniform2fv(location, count, value) {
-			if (!memory) return;
-			gl.uniform2fv(handles.get(location), new Float32Array(memory.buffer, value, count * 2));
+			if (!prepareUniforms(count)) return;
+			gl.uniform2fv(handles.get(location), uniformFloats, value >>> 2, count * 2);
 		},
 		uniform3fv(location, count, value) {
-			if (!memory) return;
-			gl.uniform3fv(handles.get(location), new Float32Array(memory.buffer, value, count * 3));
+			if (!prepareUniforms(count)) return;
+			gl.uniform3fv(handles.get(location), uniformFloats, value >>> 2, count * 3);
 		},
 		uniform4fv(location, count, value) {
-			if (!memory) return;
-			gl.uniform4fv(handles.get(location), new Float32Array(memory.buffer, value, count * 4));
+			if (!prepareUniforms(count)) return;
+			gl.uniform4fv(handles.get(location), uniformFloats, value >>> 2, count * 4);
 		},
 		uniform1iv(location, count, value) {
-			if (!memory) return;
-			gl.uniform1iv(handles.get(location), new Int32Array(memory.buffer, value, count * 1));
+			if (!prepareUniforms(count)) return;
+			gl.uniform1iv(handles.get(location), uniformInts, value >>> 2, count);
 		},
 		uniform2iv(location, count, value) {
-			if (!memory) return;
-			gl.uniform2iv(handles.get(location), new Int32Array(memory.buffer, value, count * 2));
+			if (!prepareUniforms(count)) return;
+			gl.uniform2iv(handles.get(location), uniformInts, value >>> 2, count * 2);
 		},
 		uniform3iv(location, count, value) {
-			if (!memory) return;
-			gl.uniform3iv(handles.get(location), new Int32Array(memory.buffer, value, count * 3));
+			if (!prepareUniforms(count)) return;
+			gl.uniform3iv(handles.get(location), uniformInts, value >>> 2, count * 3);
 		},
 		uniform4iv(location, count, value) {
-			if (!memory) return;
-			gl.uniform4iv(handles.get(location), new Int32Array(memory.buffer, value, count * 4));
+			if (!prepareUniforms(count)) return;
+			gl.uniform4iv(handles.get(location), uniformInts, value >>> 2, count * 4);
 		},
 		uniformMatrix2fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix2fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 4));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix2fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 4);
 		},
 		uniformMatrix2x3fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix2x3fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 6));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix2x3fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 6);
 		},
 		uniformMatrix2x4fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix2x4fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 8));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix2x4fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 8);
 		},
 		uniformMatrix3x2fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix3x2fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 6));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix3x2fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 6);
 		},
 		uniformMatrix3fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix3fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 9));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix3fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 9);
 		},
 		uniformMatrix3x4fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix3x4fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 12));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix3x4fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 12);
 		},
 		uniformMatrix4x2fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix4x2fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 8));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix4x2fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 8);
 		},
 		uniformMatrix4x3fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix4x3fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 12));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix4x3fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 12);
 		},
 		uniformMatrix4fv(location, count, transpose, value) {
-			if (!memory) return;
-			gl.uniformMatrix4fv(handles.get(location), transpose, new Float32Array(memory.buffer, value, count * 16));
+			if (!prepareUniforms(count)) return;
+			gl.uniformMatrix4fv(handles.get(location), transpose, uniformFloats, value >>> 2, count * 16);
 		},
 		createTexture() { return handles.add(gl.createTexture()); },
 		deleteTexture(texture) {
