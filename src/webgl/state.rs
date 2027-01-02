@@ -21,29 +21,80 @@ impl VertexBindings {
 	}
 }
 
-// Only valid within a pass. The JS bridge assigns unique handles even when
-// a buffer or program is dropped and replaced between draws.
+// Shade owns the context across passes. The JS bridge never reuses a handle,
+// so a deleted resource cannot match a new binding.
 #[derive(Default)]
 pub struct DrawState {
+	pass_framebuffer: GLuint,
+	read_framebuffer: Option<GLuint>,
+	draw_framebuffer: Option<GLuint>,
+	viewport: Option<cvmath::Bounds2i>,
+	active_unit: usize,
+	textures: [GLuint; MAX_TEXTURES],
 	mask: Option<crate::DrawMask>,
 	blend: Option<crate::BlendMode>,
-	// None is unknown at pass entry, Some(None) means disabled.
+	// None means unknown, Some(None) means disabled.
 	depth: Option<Option<crate::Compare>>,
 	cull: Option<Option<crate::CullMode>>,
 	scissor: Option<Option<cvmath::Bounds2<i32>>>,
 	program: GLuint,
+	array_buffer: GLuint,
 	indices: GLuint,
 	vertices: Option<VertexBindings>,
 	enabled_attribs: u32,
 }
 
 fn update<T: Copy + PartialEq>(cached: &mut Option<T>, value: T, apply: fn(T)) {
-	if cached.replace(value) != Some(value) {
+	if *cached != Some(value) {
 		apply(value);
+		*cached = Some(value);
 	}
 }
 
 impl DrawState {
+	pub fn begin(&mut self, framebuffer: GLuint, viewport: cvmath::Bounds2i) {
+		self.pass_framebuffer = framebuffer;
+		update(&mut self.viewport, viewport, |v| {
+			unsafe { api::viewport(v.mins.x, v.mins.y, v.width(), v.height()) };
+		});
+	}
+
+	pub fn bind_framebuffer(&mut self, fbo: GLuint) {
+		if self.read_framebuffer != Some(fbo) || self.draw_framebuffer != Some(fbo) {
+			unsafe { api::bindFramebuffer(api::FRAMEBUFFER, fbo) };
+			self.read_framebuffer = Some(fbo);
+			self.draw_framebuffer = Some(fbo);
+		}
+	}
+
+	pub fn bind_read_framebuffer(&mut self, fbo: GLuint) {
+		update(&mut self.read_framebuffer, fbo, |id| unsafe { api::bindFramebuffer(api::READ_FRAMEBUFFER, id) });
+	}
+
+	pub fn bind_draw_framebuffer(&mut self, fbo: GLuint) {
+		update(&mut self.draw_framebuffer, fbo, |id| unsafe { api::bindFramebuffer(api::DRAW_FRAMEBUFFER, id) });
+	}
+
+	// Sampling only needs the binding. Skip selecting the unit if it already matches.
+	pub fn bind_sampler(&mut self, unit: usize, texture: GLuint) {
+		if self.textures[unit] == texture {
+			return;
+		}
+		if self.active_unit != unit {
+			unsafe { api::activeTexture(api::TEXTURE0 + unit as GLenum) };
+			self.active_unit = unit;
+		}
+		self.bind_texture(texture);
+	}
+
+	// Uploads and parameter changes operate on the currently active unit.
+	pub fn bind_texture(&mut self, texture: GLuint) {
+		if self.textures[self.active_unit] != texture {
+			unsafe { api::bindTexture(api::TEXTURE_2D, texture) };
+			self.textures[self.active_unit] = texture;
+		}
+	}
+
 	pub fn apply_mask(&mut self, mask: crate::DrawMask) {
 		update(&mut self.mask, mask, gl_draw_mask);
 	}
@@ -64,8 +115,14 @@ impl DrawState {
 		update(&mut self.scissor, scissor, gl_scissor);
 	}
 
-	// Index uploads also change the element binding. ARRAY_BUFFER uploads leave
-	// the buffer captured by each vertex attribute pointer intact.
+	// Changing ARRAY_BUFFER leaves the buffer captured by each attribute intact.
+	pub fn bind_array_buffer(&mut self, buffer: GLuint) {
+		if self.array_buffer != buffer {
+			unsafe { api::bindBuffer(api::ARRAY_BUFFER, buffer) };
+			self.array_buffer = buffer;
+		}
+	}
+
 	pub fn bind_indices(&mut self, buffer: GLuint) {
 		if self.indices != buffer {
 			unsafe { api::bindBuffer(api::ELEMENT_ARRAY_BUFFER, buffer) };
@@ -74,6 +131,7 @@ impl DrawState {
 	}
 
 	pub fn bind(&mut self, shader: &WebGLShaderProgram, vertices: &[crate::DrawVertexBuffer<'_>], indices: GLuint) {
+		self.bind_draw_framebuffer(self.pass_framebuffer);
 		self.bind_indices(indices);
 		let bindings = VertexBindings::new(vertices);
 		if self.program != shader.program {
@@ -85,11 +143,12 @@ impl DrawState {
 		}
 
 		// Attribute locations and input types depend on the program.
-		self.enabled_attribs = gl_attributes(shader, vertices, self.enabled_attribs);
+		self.enabled_attribs = gl_attributes(self, shader, vertices);
 		self.vertices = bindings;
 	}
 
 	pub fn clear(&mut self, args: &crate::ClearArgs) {
+		self.bind_draw_framebuffer(self.pass_framebuffer);
 		self.apply_scissor(args.scissor);
 		// Clearing forces writes on for the selected attachments.
 		self.mask = None;
@@ -113,13 +172,14 @@ impl DrawState {
 		unsafe { api::clear(mask) };
 	}
 
-	pub fn finish(&mut self) {
+	pub fn release(&mut self) {
 		gl_attributes_disable(self.enabled_attribs);
+		self.bind_array_buffer(0);
 		self.bind_indices(0);
+		self.bind_framebuffer(0);
 		if self.program != 0 {
 			unsafe { api::useProgram(0) };
 		}
-		*self = Self::default();
 	}
 }
 
@@ -248,11 +308,12 @@ fn gl_attribute_uses_integer_input(ty: GLenum) -> bool {
 	)
 }
 
-fn gl_attributes(shader: &WebGLShaderProgram, data: &[crate::DrawVertexBuffer<'_>], previous: u32) -> u32 {
+fn gl_attributes(state: &mut DrawState, shader: &WebGLShaderProgram, data: &[crate::DrawVertexBuffer<'_>]) -> u32 {
+	let previous = state.enabled_attribs;
 	let mut enabled_attribs = 0u32;
 	for vb in data {
 		let buf = objects::vertex_buffer(vb.buffer);
-		unsafe { api::bindBuffer(api::ARRAY_BUFFER, buf.buffer) };
+		state.bind_array_buffer(buf.buffer);
 
 		let layout = buf.layout;
 		for attr in layout.attributes {
@@ -289,7 +350,6 @@ fn gl_attributes(shader: &WebGLShaderProgram, data: &[crate::DrawVertexBuffer<'_
 			unsafe { api::vertexAttribDivisor(attrib.location, divisor) };
 		}
 	}
-	unsafe { api::bindBuffer(api::ARRAY_BUFFER, 0) };
 	gl_attributes_disable(previous & !enabled_attribs);
 
 	// Assert that all attributes are bound

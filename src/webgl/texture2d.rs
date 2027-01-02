@@ -28,7 +28,7 @@ impl WebGLTextureFormat {
 			crate::TextureFormat::SRGB8 => {
 				// SRGB8 is filterable but not color-renderable in WebGL 2. Mipmap
 				// generation and framebuffer access both require a renderable format.
-				if info.props.mip_levels > 1 || info.props.usage.has(crate::TextureUsage::COLOR_TARGET | crate::TextureUsage::READBACK) {
+				if info.props.mip_levels > 1 || info.props.usage.has(crate::TextureUsage::COLOR_TARGET | crate::TextureUsage::READBACK | crate::TextureUsage::COPY_SRC | crate::TextureUsage::COPY_DST) {
 					(api::SRGB8_ALPHA8, api::RGBA, api::UNSIGNED_BYTE, 1)
 				}
 				else {
@@ -44,9 +44,9 @@ impl WebGLTextureFormat {
 	}
 }
 
-pub fn create(_this: &mut WebGLGraphics, info: &crate::Texture2DInfo) -> Box<dyn crate::Texture2D> {
+pub fn create(this: &mut WebGLGraphics, info: &crate::Texture2DInfo) -> Box<dyn crate::Texture2D> {
 	let texture = unsafe { api::createTexture() };
-	unsafe { api::bindTexture(api::TEXTURE_2D, texture) };
+	this.draw_state.bind_texture(texture);
 	unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_WRAP_S, gl_texture_wrap(info.props.wrap_u)) };
 	unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_WRAP_T, gl_texture_wrap(info.props.wrap_v)) };
 	unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_MAG_FILTER, gl_texture_filter_mag(info.props.filter_mag)) };
@@ -60,7 +60,6 @@ pub fn create(_this: &mut WebGLGraphics, info: &crate::Texture2DInfo) -> Box<dyn
 	}
 	let WebGLTextureFormat { internalformat, .. } = WebGLTextureFormat::get(info);
 	unsafe { api::texStorage2D(api::TEXTURE_2D, info.props.mip_levels as GLsizei, internalformat, info.width, info.height) };
-	unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
 	return Box::new(WebGLTexture2D {
 		texture,
 		framebuffer: Default::default(),
@@ -70,17 +69,16 @@ pub fn create(_this: &mut WebGLGraphics, info: &crate::Texture2DInfo) -> Box<dyn
 	});
 }
 
-pub fn generate_mipmap(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D) {
+pub fn generate_mipmap(this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D) {
 	let texture = objects::texture2d_mut(texture);
 	if texture.info.props.mip_levels == 1 {
 		return;
 	}
-	unsafe { api::bindTexture(api::TEXTURE_2D, texture.texture) };
+	this.draw_state.bind_texture(texture.texture);
 	unsafe { api::generateMipmap(api::TEXTURE_2D) };
-	unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
 }
 
-pub fn update(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, info: &crate::Texture2DInfo) {
+pub fn update(this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, info: &crate::Texture2DInfo) {
 	let texture = objects::texture2d_mut(texture);
 
 	// Short-circuit if no changes.
@@ -103,7 +101,7 @@ pub fn update(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, inf
 		texture.texture = unsafe { api::createTexture() };
 	}
 
-	unsafe { api::bindTexture(api::TEXTURE_2D, texture.texture) };
+	this.draw_state.bind_texture(texture.texture);
 	if realloc {
 		unsafe { api::texStorage2D(api::TEXTURE_2D, info.props.mip_levels as GLsizei, internalformat, info.width, info.height) };
 	}
@@ -119,7 +117,6 @@ pub fn update(_this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, inf
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_COMPARE_MODE, api::NONE as GLint) };
 	}
 
-	unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
 	texture.info = *info;
 }
 
@@ -127,7 +124,7 @@ pub fn write(this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, level
 	let texture = objects::texture2d_mut(texture);
 	assert!(level < texture.info.props.mip_levels, "Invalid mip level {}", level);
 	assert!(texture.info.props.usage.has(crate::TextureUsage::WRITE), "Texture was not created with WRITE usage");
-	unsafe { api::bindTexture(api::TEXTURE_2D, texture.texture) };
+	this.draw_state.bind_texture(texture.texture);
 	let WebGLTextureFormat { format, type_, align, .. } = WebGLTextureFormat::get(&texture.info);
 	let (w, h, expected_size) = texture.info.mip_size(level);
 	assert_eq!(data.len(), expected_size, "Data size does not match texture mip dimensions");
@@ -142,7 +139,6 @@ pub fn write(this: &mut WebGLGraphics, texture: &mut dyn crate::Texture2D, level
 	this.metrics.bytes_uploaded = usize::wrapping_add(this.metrics.bytes_uploaded, data.len());
 	unsafe { api::pixelStorei(api::UNPACK_ALIGNMENT, align) };
 	unsafe { api::texSubImage2D(api::TEXTURE_2D, level as GLint, 0, 0, w, h, format, type_, data.as_ptr(), data.len()) };
-	unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
 }
 
 pub fn read_into(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, level: u8, data: &mut [u8]) {
@@ -155,7 +151,7 @@ pub fn read_into(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, level
 
 	// Readback can happen inside a render pass. Leave its draw framebuffer bound.
 	let fbo = unsafe { api::createFramebuffer() };
-	unsafe { api::bindFramebuffer(api::READ_FRAMEBUFFER, fbo) };
+	this.draw_state.bind_read_framebuffer(fbo);
 	let slot = match info.format {
 		crate::TextureFormat::Depth24Stencil8 => api::DEPTH_STENCIL_ATTACHMENT,
 		format if format.is_depth() => api::DEPTH_ATTACHMENT,
@@ -188,6 +184,6 @@ pub fn read_into(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, level
 		unsafe { api::readPixels(0, 0, w, h, format, type_, data.as_mut_ptr(), data.len()) };
 	}
 
-	unsafe { api::bindFramebuffer(api::READ_FRAMEBUFFER, 0) };
+	this.draw_state.bind_read_framebuffer(0);
 	unsafe { api::deleteFramebuffer(fbo) };
 }

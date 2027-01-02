@@ -65,7 +65,8 @@ pub struct WebGLActiveUniform {
 	pub location: GLuint,
 	pub size: GLint,
 	pub ty: GLenum,
-	pub texture_unit: i8,
+	pub texture_unit: GLint,
+	pub sampler_initialized: Cell<bool>,
 }
 
 pub struct WebGLShaderProgram {

@@ -57,7 +57,7 @@ pub fn compile(_this: &mut WebGLGraphics, vertex_source: &str, fragment_source: 
 
 	let nuniforms = unsafe { api::getProgramParameter(program, api::ACTIVE_UNIFORMS) };
 	let mut uniforms = HashMap::new();
-	let mut texture_slot = -1;
+	let mut next_texture_unit = 0;
 	for i in 0..nuniforms {
 		let (mut namebuf, mut namelen, mut size, mut ty) = ([0; 64], 0, 0, 0);
 		unsafe { api::getActiveUniform(program, i as u32, namebuf.len() as i32 - 1, &mut namelen, &mut size, &mut ty, namebuf.as_mut_ptr()) };
@@ -67,9 +67,13 @@ pub fn compile(_this: &mut WebGLGraphics, vertex_source: &str, fragment_source: 
 		assert!(location >= 0, "Invalid uniform location: {}", name);
 
 		let location = location as GLuint;
-		let needs_texture_unit = matches!(ty, api::SAMPLER_2D | api::SAMPLER_2D_SHADOW | api::SAMPLER_CUBE);
-		let texture_unit = if needs_texture_unit { texture_slot += 1; texture_slot } else { -1 };
-		uniforms.insert(name.into(), WebGLActiveUniform { location, size, ty, texture_unit });
+		let texture_unit = if matches!(ty, api::SAMPLER_2D | api::SAMPLER_2D_SHADOW | api::SAMPLER_CUBE) {
+			let first = next_texture_unit;
+			next_texture_unit += size;
+			first
+		}
+		else { -1 };
+		uniforms.insert(name.into(), WebGLActiveUniform { location, size, ty, texture_unit, sampler_initialized: Cell::new(false) });
 	}
 
 	return Box::new(WebGLShaderProgram { program, attribs, uniforms });

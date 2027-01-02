@@ -2,7 +2,7 @@ use super::*;
 
 struct GlUniformSetter<'a> {
 	shader: &'a GlShaderProgram,
-	this: &'a GlGraphics,
+	this: &'a mut GlGraphics,
 }
 impl<'a> crate::UniformSetter for GlUniformSetter<'a> {
 	fn float(&mut self, name: &str, data: &[f32]) {
@@ -103,42 +103,24 @@ impl<'a> crate::UniformSetter for GlUniformSetter<'a> {
 	fn sampler2d(&mut self, name: &str, textures: &[&dyn crate::Texture2D]) {
 		if let Some(u) = self.shader.uniforms.get(name) {
 			debug_assert_eq!(u.array_size as usize, textures.len(), "Uniform {name:?} expected array size {} but got {}", u.array_size, textures.len());
-			if u.ty == gl::SAMPLER_2D {
-				// OK
-			}
-			else if u.ty == gl::SAMPLER_2D_SHADOW {
-				// OK
-			}
-			else {
+			if !matches!(u.ty, gl::SAMPLER_2D | gl::SAMPLER_2D_SHADOW) {
 				panic!("Uniform {name:?} has incompatible type for sampler2d: {:X?}", u.ty);
 			}
 
-			const MAX_TEXTURES: usize = 32;
-
-			// Ensure we don't exceed the maximum number of texture units
-			let base_unit = u.texture_unit as i32;
-			assert!(base_unit as usize + textures.len() <= MAX_TEXTURES && textures.len() <= MAX_TEXTURES, "Too many textures! {name}");
-
-			// Initialize texture unit assignments
-			let mut units: [mem::MaybeUninit<i32>; MAX_TEXTURES] = [mem::MaybeUninit::uninit(); MAX_TEXTURES];
-			let units = &mut units[..textures.len()];
-
-			for (i, unit) in units.iter_mut().enumerate() {
-				*unit = mem::MaybeUninit::new(base_unit + i as i32);
+			// The linked program retains its sampler units across draws and program switches.
+			let base_unit = u.texture_unit as usize;
+			if !u.sampler_initialized.get() {
+				assert!(base_unit + u.array_size as usize <= MAX_TEXTURES, "Too many textures! {name}");
+				let units: [GLint; MAX_TEXTURES] = std::array::from_fn(|i| u.texture_unit + i as GLint);
+				gl_check!(gl::Uniform1iv(u.location, u.array_size, units.as_ptr()));
+				u.sampler_initialized.set(true);
 			}
 
-			let units = unsafe { slice::from_raw_parts(units.as_ptr() as *const i32, units.len()) };
-
-			// Upload all sampler indices at once to the uniform array
-			gl_check!(gl::Uniform1iv(u.location, units.len() as i32, units.as_ptr()));
-
-			// Bind textures to texture units
 			for (i, texture) in textures.iter().enumerate() {
 				let texture = objects::texture2d(self.this, *texture);
 				assert!(texture.info.props.usage.has(crate::TextureUsage::SAMPLED), "Texture was not created with SAMPLED usage");
-				let texture_unit = (base_unit + i as i32) as u32;
-				gl_check!(gl::ActiveTexture(gl::TEXTURE0 + texture_unit));
-				gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture.texture));
+				let id = texture.texture;
+				self.this.draw_state.bind_sampler(base_unit + i, id);
 			}
 		}
 	}
@@ -166,7 +148,7 @@ pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 	this.draw_state.apply_depth_test(args.depth_test);
 	this.draw_state.apply_cull_mode(args.cull_mode);
 	this.draw_state.apply_scissor(args.scissor);
-	this.draw_state.bind(this.dynamic_vao, shader, args.vertices, 0);
+	this.draw_state.bind(shader, args.vertices, 0);
 
 	let ref mut set = GlUniformSetter { shader, this };
 	for uniforms in args.uniforms {
@@ -202,7 +184,7 @@ pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
 	this.draw_state.apply_depth_test(args.depth_test);
 	this.draw_state.apply_cull_mode(args.cull_mode);
 	this.draw_state.apply_scissor(args.scissor);
-	this.draw_state.bind(this.dynamic_vao, shader, args.vertices, ib.buffer);
+	this.draw_state.bind(shader, args.vertices, ib.buffer);
 
 	let ref mut set = GlUniformSetter { shader, this };
 	for uniforms in args.uniforms {

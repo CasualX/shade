@@ -31,9 +31,8 @@ impl RenderPassState {
 pub fn begin(this: &mut GlGraphics, args: &crate::BeginArgs) {
 	this.render_pass.assert_inactive(name_of(&begin));
 	let draw_begin = time::Instant::now();
-	let target = framebuffer::Target::bind(args, &mut this.max_samples);
-	let viewport = args.viewport;
-	gl_check!(gl::Viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()));
+	let target = framebuffer::Target::bind(args, &mut this.max_samples, &mut this.draw_state);
+	this.draw_state.begin(target.draw_framebuffer(), args.viewport);
 	this.render_pass = RenderPassState::Active { target, draw_begin };
 }
 
@@ -41,7 +40,6 @@ pub fn end(this: &mut GlGraphics) {
 	let RenderPassState::Active { target, draw_begin } = mem::take(&mut this.render_pass) else {
 		panic!("No active render pass");
 	};
-	this.draw_state.finish();
-	target.finish();
+	target.finish(&mut this.draw_state);
 	this.metrics.draw_duration += draw_begin.elapsed();
 }

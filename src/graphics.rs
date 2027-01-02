@@ -158,6 +158,25 @@ pub struct DrawIndexedArgs<'a> {
 	pub instances: i32,
 }
 
+/// Arguments for [texture2d_copy](IGraphics::texture2d_copy).
+///
+/// Coordinates are in texels of the selected mip levels. The origin is the
+/// first texel in [texture2d_write](IGraphics::texture2d_write) order.
+pub struct CopyArgs<'a> {
+	/// Source texture with [COPY_SRC](TextureUsage::COPY_SRC) usage.
+	pub src_texture: &'a dyn Texture2D,
+	/// Source mip level, starting at zero.
+	pub src_level: u8,
+	/// Source rectangle (x, y, width, height). Defaults to the entire source level.
+	pub src_rect: Option<cvmath::Recti>,
+	/// Destination texture with [COPY_DST](TextureUsage::COPY_DST) usage.
+	pub dst_texture: &'a dyn Texture2D,
+	/// Destination mip level, starting at zero.
+	pub dst_level: u8,
+	/// Destination origin corresponding to the source rectangle's origin.
+	pub dst_offset: cvmath::Vec2i,
+}
+
 /// Drawing statistics.
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq)]
 pub struct DrawMetrics {
@@ -331,16 +350,38 @@ pub trait IGraphics {
 	/// - `#define GLSL_CORE` for desktop OpenGL and `#define GLSL_ES` for WebGL and OpenGL ES.
 	fn shader_compile(&mut self, interface: &mut dyn IShaderInterface, name: &str, defines: &[ShaderDefine<'_>]) -> Box<dyn ShaderProgram>;
 
-	/// Creates a 2D texture.
+	/// Allocates all requested mip levels. Initialize them before reading or sampling.
 	fn texture2d_create(&mut self, info: &Texture2DInfo) -> Box<dyn Texture2D>;
-	/// Generates mipmap for the 2D texture.
+	/// Regenerates all lower-resolution mip levels from level zero.
 	fn texture2d_generate_mipmap(&mut self, texture: &mut dyn Texture2D);
-	/// Updates the properties of the 2D texture and reallocates the texture if necessary.
+	/// Updates texture properties. Changing dimensions, storage format or mip count
+	/// reallocates the texture and discards its contents.
 	fn texture2d_update(&mut self, texture: &mut dyn Texture2D, info: &Texture2DInfo);
-	/// Writes data to the 2D texture.
+	/// Writes one entire mip level from tightly packed texels. Requires [TextureUsage::WRITE].
+	/// Other mip levels are unchanged.
 	fn texture2d_write(&mut self, texture: &mut dyn Texture2D, level: u8, data: &[u8]);
-	/// Reads the data of the 2D texture into the buffer.
+	/// Reads one entire mip level into a tightly packed buffer. Requires [TextureUsage::READBACK].
+	/// The buffer length must match the byte size from [Texture2DInfo::mip_size].
 	fn texture2d_read_into(&mut self, texture: &dyn Texture2D, level: u8, data: &mut [u8]);
+
+	/// Copies texels on the GPU without scaling.
+	///
+	/// The copy is clipped to both mip levels without shifting the remaining
+	/// texels. Negative offsets are allowed. Empty or fully clipped rectangles
+	/// copy no texels. Ensure both rectangles' endpoints fit in `i32`.
+	///
+	/// The source requires [TextureUsage::COPY_SRC] and the destination requires
+	/// [TextureUsage::COPY_DST]. Both must have the same framebuffer-renderable
+	/// format and must be distinct textures, even for different mip levels.
+	///
+	/// During a [RenderPass], keep both textures separate from the pass's
+	/// attachments. The backend does not check this.
+	///
+	/// # Panics
+	///
+	/// Panics for missing copy usage flags, mismatched formats, invalid levels,
+	/// or copying a texture to itself.
+	fn texture2d_copy(&mut self, args: &CopyArgs);
 }
 
 impl dyn IGraphics + '_ {

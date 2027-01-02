@@ -23,13 +23,11 @@ pub fn present(this: &mut WebGLGraphics, texture: &dyn crate::Texture2D, viewpor
 			shader: crate::IGraphics::shader_compile(this, &mut source, "present.glsl", &[]),
 		}
 	});
-	unsafe { api::bindFramebuffer(api::FRAMEBUFFER, 0) };
-	gl_viewport(&viewport);
+	this.draw_state.begin(0, viewport);
 	this.render_pass = renderpass::RenderPassState::Presenting;
 	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
-	this.draw_state.finish();
 	this.render_pass = renderpass::RenderPassState::Idle;
 	this.presenter = Some(presenter);
 }

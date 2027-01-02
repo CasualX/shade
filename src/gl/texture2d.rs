@@ -5,7 +5,7 @@ impl crate::Texture2DInfo {
 		let info = self;
 		// ES requires a color-renderable format for mipmap generation and render targets.
 		if cfg!(target_os = "android") && info.format == crate::TextureFormat::SRGB8 &&
-			(info.props.mip_levels > 1 || info.props.usage.has(crate::TextureUsage::COLOR_TARGET)) {
+			(info.props.mip_levels > 1 || info.props.usage.has(crate::TextureUsage::COLOR_TARGET | crate::TextureUsage::COPY_SRC | crate::TextureUsage::COPY_DST)) {
 			return gl::SRGB8_ALPHA8;
 		}
 		GlTextureFormat::get(info.format).internal_format
@@ -74,9 +74,8 @@ fn gl_texture_filter_min(props: &crate::TextureProps) -> GLint {
 }
 
 pub fn create(this: &mut GlGraphics, info: &crate::Texture2DInfo) -> Box<dyn crate::Texture2D> {
-	let mut texture = 0;
-	gl_check!(gl::GenTextures(1, &mut texture));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture));
+	let texture = this.draw_state.create_texture();
+	this.draw_state.bind_texture(texture);
 	gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, gl_texture_wrap(info.props.wrap_u)));
 	gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, gl_texture_wrap(info.props.wrap_v)));
 	gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl_texture_filter_mag(info.props.filter_mag)));
@@ -93,7 +92,6 @@ pub fn create(this: &mut GlGraphics, info: &crate::Texture2DInfo) -> Box<dyn cra
 	// Allocate texture storage (required for framebuffer attachments)
 	let internal_format = info.gl_format();
 	gl_check!(gl::TexStorage2D(gl::TEXTURE_2D, info.props.mip_levels as GLsizei, internal_format, info.width, info.height));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 	Box::new(GlTexture2D {
 		generation: this.generation,
 		texture,
@@ -104,17 +102,16 @@ pub fn create(this: &mut GlGraphics, info: &crate::Texture2DInfo) -> Box<dyn cra
 	})
 }
 
-pub fn generate_mipmap(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D) {
+pub fn generate_mipmap(this: &mut GlGraphics, texture: &mut dyn crate::Texture2D) {
 	let tex2d = objects::texture2d_mut(texture);
 	if tex2d.info.props.mip_levels == 1 {
 		return;
 	}
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, tex2d.texture));
+	this.draw_state.bind_texture(tex2d.texture);
 	gl_check!(gl::GenerateMipmap(gl::TEXTURE_2D));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 }
 
-pub fn update(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, info: &crate::Texture2DInfo) {
+pub fn update(this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, info: &crate::Texture2DInfo) {
 	let tex2d = objects::texture2d_mut(texture);
 
 	// Short-circuit if no changes.
@@ -133,10 +130,10 @@ pub fn update(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, info: 
 	if realloc {
 		tex2d.destroy_render_resources();
 		gl_check!(gl::DeleteTextures(1, &tex2d.texture));
-		gl_check!(gl::GenTextures(1, &mut tex2d.texture));
+		tex2d.texture = this.draw_state.create_texture();
 	}
 
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, tex2d.texture));
+	this.draw_state.bind_texture(tex2d.texture);
 	if realloc {
 		let internal_format = info.gl_format();
 		gl_check!(gl::TexStorage2D(gl::TEXTURE_2D, info.props.mip_levels as GLsizei, internal_format, info.width, info.height));
@@ -156,7 +153,6 @@ pub fn update(_this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, info: 
 	}
 	#[cfg(not(target_os = "android"))]
 	gl_check!(gl::TexParameterfv(gl::TEXTURE_2D, gl::TEXTURE_BORDER_COLOR, info.props.border_color.as_ptr()));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 
 	tex2d.info = *info;
 }
@@ -165,7 +161,7 @@ pub fn write(this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, level: u
 	let texture = objects::texture2d_mut(texture);
 	assert!(level < texture.info.props.mip_levels, "Invalid mip level {}", level);
 	assert!(texture.info.props.usage.has(crate::TextureUsage::WRITE), "Texture was not created with WRITE usage");
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture.texture));
+	this.draw_state.bind_texture(texture.texture);
 	let GlTextureFormat { format, type_, align, .. } = GlTextureFormat::get(texture.info.format);
 	let (w, h, expected_size) = texture.info.mip_size(level);
 	assert_eq!(data.len(), expected_size, "Data size does not match texture mip dimensions");
@@ -182,7 +178,6 @@ pub fn write(this: &mut GlGraphics, texture: &mut dyn crate::Texture2D, level: u
 	this.metrics.bytes_uploaded = usize::wrapping_add(this.metrics.bytes_uploaded, data.len());
 	gl_check!(gl::PixelStorei(gl::UNPACK_ALIGNMENT, align)); // Force correct byte alignment
 	gl_check!(gl::TexSubImage2D(gl::TEXTURE_2D, level as GLint, 0, 0, w, h, format, type_, data.as_ptr() as *const _));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 }
 
 pub fn read_into(this: &mut GlGraphics, texture: &dyn crate::Texture2D, level: u8, data: &mut [u8]) {
@@ -192,11 +187,10 @@ pub fn read_into(this: &mut GlGraphics, texture: &dyn crate::Texture2D, level: u
 	assert!(level < info.props.mip_levels, "Invalid mip level {}", level);
 	assert!(info.props.usage.has(crate::TextureUsage::READBACK), "Texture was not created with READBACK usage");
 	this.metrics.bytes_downloaded = usize::wrapping_add(this.metrics.bytes_downloaded, data.len());
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture_id));
+	this.draw_state.bind_texture(texture_id);
 	let GlTextureFormat { format, type_, align, .. } = GlTextureFormat::get(info.format);
 	let (_w, _h, expected_size) = info.mip_size(level);
 	assert_eq!(data.len(), expected_size, "Data size does not match texture mip dimensions");
 	gl_check!(gl::PixelStorei(gl::PACK_ALIGNMENT, align)); // Force correct byte alignment
 	gl_check!(gl::GetTexImage(gl::TEXTURE_2D, level as GLint, format, type_, data.as_mut_ptr() as *mut _));
-	gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 }

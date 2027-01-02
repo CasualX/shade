@@ -88,7 +88,7 @@ pub fn compile(this: &mut GlGraphics, vertex_source: &str, fragment_source: &str
 	let mut nuniforms = 0;
 	gl_check!(gl::GetProgramiv(program, gl::ACTIVE_UNIFORMS, &mut nuniforms));
 	let mut uniforms = HashMap::new();
-	let mut texture_slot = -1;
+	let mut next_texture_unit = 0;
 	for i in 0..nuniforms {
 		let (mut namebuf, mut namelen, mut size, mut ty) = ([0; 64], 0, 0, 0);
 		gl_check!(gl::GetActiveUniform(program, i as u32, namebuf.len() as GLsizei, &mut namelen, &mut size, &mut ty, namebuf.as_mut_ptr() as *mut GLchar));
@@ -110,8 +110,13 @@ pub fn compile(this: &mut GlGraphics, vertex_source: &str, fragment_source: &str
 			| gl::SAMPLER_3D
 			| gl::SAMPLER_CUBE
 		);
-		let texture_unit = if needs_texture_unit { texture_slot += 1; texture_slot } else { -1 };
-		uniforms.insert(name.into(), GlActiveUniform { location, array_size: size, ty, texture_unit });
+		let texture_unit = if needs_texture_unit {
+			let first = next_texture_unit;
+			next_texture_unit += size;
+			first
+		}
+		else { -1 };
+		uniforms.insert(name.into(), GlActiveUniform { location, array_size: size, ty, texture_unit, sampler_initialized: Cell::new(false) });
 		// eprintln!("Uniform: {} (location: {})", shader.uniforms.last().unwrap().name(), location);
 	}
 

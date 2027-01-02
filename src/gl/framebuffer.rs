@@ -92,13 +92,14 @@ fn target_texture(texture: &dyn crate::Texture2D) -> &GlTexture2D {
 }
 
 impl CachedFramebuffer {
-	fn bind(&mut self, colors: usize) {
+	fn bind(&mut self, state: &mut state::DrawState, colors: usize) {
 		if self.fbo == 0 {
 			gl_check!(gl::GenFramebuffers(1, &mut self.fbo));
+			state.framebuffer_created(self.fbo);
 			// New framebuffers already route output zero to COLOR_ATTACHMENT0.
 			self.colors = 1;
 		}
-		gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo));
+		state.bind_framebuffer(self.fbo);
 		if self.colors as usize != colors {
 			set_draw_buffers(colors);
 			self.colors = colors as u8;
@@ -113,10 +114,10 @@ impl CachedFramebuffer {
 }
 
 impl GlTexture2D {
-	fn bind_framebuffer(&self, slot: GLenum, level: u8, colors: usize) -> GLuint {
+	fn bind_framebuffer(&self, state: &mut state::DrawState, slot: GLenum, level: u8, colors: usize) -> GLuint {
 		let mut cache = self.framebuffer.get();
 		let attach = cache.fbo == 0 || cache.level != level;
-		cache.bind(colors);
+		cache.bind(state, colors);
 		if attach {
 			gl_check!(gl::FramebufferTexture2D(gl::FRAMEBUFFER, slot, gl::TEXTURE_2D, self.texture, level as GLint));
 			cache.level = level;
@@ -125,10 +126,21 @@ impl GlTexture2D {
 		cache.fbo
 	}
 
-	fn bind_multisample_framebuffer(&self, slot: GLenum, buffer: GLuint, colors: usize) -> GLuint {
+	// Blits need independent read and draw bindings. Only bind both for setup.
+	fn blit_framebuffer(&self, state: &mut state::DrawState, slot: GLenum, level: u8, colors: usize) -> GLuint {
+		let cache = self.framebuffer.get();
+		if cache.fbo != 0 && cache.level == level && cache.colors as usize == colors {
+			return cache.fbo;
+		}
+		let fbo = self.bind_framebuffer(state, slot, level, colors);
+		check_framebuffer(cache.fbo == 0);
+		fbo
+	}
+
+	fn bind_multisample_framebuffer(&self, state: &mut state::DrawState, slot: GLenum, buffer: GLuint, colors: usize) -> GLuint {
 		let mut cache = self.msaa_framebuffer.get();
 		let attach = cache.fbo == 0;
-		cache.bind(colors);
+		cache.bind(state, colors);
 		if attach {
 			gl_check!(gl::FramebufferRenderbuffer(gl::FRAMEBUFFER, slot, gl::RENDERBUFFER, buffer));
 		}
@@ -174,13 +186,13 @@ impl GlTexture2D {
 }
 
 impl Target {
-	pub fn bind(args: &crate::BeginArgs, max_samples: &mut Option<GLint>) -> Self {
+	pub fn bind(args: &crate::BeginArgs, max_samples: &mut Option<GLint>, state: &mut state::DrawState) -> Self {
 		let size = validate(args);
 		let colors = args.color.len();
 		let mut textures = attachments(args);
 		let (slot, owner, level) = textures.next().unwrap();
 		let owner = target_texture(owner);
-		let fbo = owner.bind_framebuffer(slot, level, colors);
+		let fbo = owner.bind_framebuffer(state, slot, level, colors);
 		for (slot, texture, level) in textures {
 			let texture = target_texture(texture);
 			gl_check!(gl::FramebufferTexture2D(gl::FRAMEBUFFER, slot, gl::TEXTURE_2D, texture.texture, level as GLint));
@@ -192,7 +204,7 @@ impl Target {
 			assert!(max_samples > 1, "Multisampling unavailable");
 			let samples = i32::from(args.samples).min(max_samples) as u8;
 			let (buffer, mut allocated) = owner.multisample_renderbuffer(level, samples, size);
-			msaa_fbo = owner.bind_multisample_framebuffer(slot, buffer, colors);
+			msaa_fbo = owner.bind_multisample_framebuffer(state, slot, buffer, colors);
 			for (slot, texture, level) in attachments(args).skip(1) {
 				let (buffer, new) = target_texture(texture).multisample_renderbuffer(level, samples, size);
 				allocated |= new;
@@ -203,14 +215,18 @@ impl Target {
 		Self { fbo, size, colors, depth: args.depth.map(depth_slot), msaa_fbo }
 	}
 
+	pub fn draw_framebuffer(&self) -> GLuint {
+		if self.msaa_fbo != 0 { self.msaa_fbo } else { self.fbo }
+	}
+
 	fn slots(&self) -> impl Iterator<Item = GLenum> {
 		(0..self.colors).map(|i| gl::COLOR_ATTACHMENT0 + i as GLenum).chain(self.depth)
 	}
 
-	fn resolve(&self) {
-		gl_check!(gl::Disable(gl::SCISSOR_TEST));
-		gl_check!(gl::BindFramebuffer(gl::READ_FRAMEBUFFER, self.msaa_fbo));
-		gl_check!(gl::BindFramebuffer(gl::DRAW_FRAMEBUFFER, self.fbo));
+	fn resolve(&self, state: &mut state::DrawState) {
+		state.apply_scissor(None);
+		state.bind_read_framebuffer(self.msaa_fbo);
+		state.bind_draw_framebuffer(self.fbo);
 		let (w, h) = self.size;
 		for slot in self.slots() {
 			let mask = match slot {
@@ -238,19 +254,57 @@ impl Target {
 		}
 	}
 
-	pub fn finish(self) {
+	pub fn finish(self, state: &mut state::DrawState) {
 		if self.msaa_fbo != 0 {
-			self.resolve();
+			self.resolve(state);
+		}
+		else if self.slots().nth(1).is_some() {
+			// A copy may have left its destination bound. Resolve binds self.fbo itself.
+			state.bind_draw_framebuffer(self.fbo);
 		}
 		// Keep only the primary attachment on each framebuffer between passes.
 		for slot in self.slots().skip(1) {
 			gl_check!(gl::FramebufferTexture2D(gl::DRAW_FRAMEBUFFER, slot, gl::TEXTURE_2D, 0, 0));
 		}
-		gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, 0));
 	}
 }
 
+pub fn copy(this: &mut GlGraphics, args: &crate::CopyArgs) {
+	let src_info = args.src_texture.info();
+	let dst_info = args.dst_texture.info();
+	assert!(src_info.props.usage.has(crate::TextureUsage::COPY_SRC), "Source texture requires COPY_SRC usage");
+	assert!(dst_info.props.usage.has(crate::TextureUsage::COPY_DST), "Destination texture requires COPY_DST usage");
+	assert_eq!(src_info.format, dst_info.format, "Texture copy requires matching formats");
+	assert!(args.src_level < src_info.props.mip_levels, "Invalid source mip level");
+	assert!(args.dst_level < dst_info.props.mip_levels, "Invalid destination mip level");
+	assert!(args.src_texture != args.dst_texture, "Texture copy requires distinct textures");
+
+	let s = args.src_rect.unwrap_or_else(|| {
+		let (width, height, _) = src_info.mip_size(args.src_level);
+		cvmath::Rect(0, 0, width, height)
+	});
+	let d = cvmath::Rect(args.dst_offset.x, args.dst_offset.y, s.width, s.height);
+
+	let src = target_texture(args.src_texture);
+	let dst = target_texture(args.dst_texture);
+
+	let (slot, mask, colors) = match src.info.format {
+		crate::TextureFormat::Depth24Stencil8 => (gl::DEPTH_STENCIL_ATTACHMENT, gl::DEPTH_BUFFER_BIT | gl::STENCIL_BUFFER_BIT, 0),
+		format if format.is_depth() => (gl::DEPTH_ATTACHMENT, gl::DEPTH_BUFFER_BIT, 0),
+		_ => (gl::COLOR_ATTACHMENT0, gl::COLOR_BUFFER_BIT, 1),
+	};
+
+	let state = &mut this.draw_state;
+	let read = src.blit_framebuffer(state, slot, args.src_level, colors);
+	let draw = dst.blit_framebuffer(state, slot, args.dst_level, colors);
+	state.bind_read_framebuffer(read);
+	state.bind_draw_framebuffer(draw);
+	state.apply_scissor(None);
+	gl_check!(gl::BlitFramebuffer(s.x, s.y, s.right(), s.bottom(), d.x, d.y, d.right(), d.bottom(), mask, gl::NEAREST));
+}
+
 #[cfg(not(target_os = "android"))]
-pub fn bind_color_target(texture: &dyn crate::Texture2D) {
-	target_texture(texture).bind_framebuffer(gl::COLOR_ATTACHMENT0, 0, 1);
+pub fn bind_color_target(state: &mut state::DrawState, texture: &dyn crate::Texture2D) {
+	let read = target_texture(texture).blit_framebuffer(state, gl::COLOR_ATTACHMENT0, 0, 1);
+	state.bind_read_framebuffer(read);
 }

@@ -102,6 +102,10 @@ impl TextureUsage {
 	pub const COLOR_TARGET: TextureUsage = TextureUsage(0x8);
 	/// Texture can be used as a depth/stencil render target.
 	pub const DEPTH_STENCIL_TARGET: TextureUsage = TextureUsage(0x10);
+	/// Texture can be the source of [IGraphics::texture2d_copy].
+	pub const COPY_SRC: TextureUsage = TextureUsage(0x20);
+	/// Texture can be the destination of [IGraphics::texture2d_copy].
+	pub const COPY_DST: TextureUsage = TextureUsage(0x40);
 
 	/// Common usage for textures used as sampled textures.
 	pub const TEXTURE: TextureUsage = TextureUsage::WRITE.or(TextureUsage::SAMPLED);
@@ -217,12 +221,13 @@ macro_rules! __TextureProps {
 
 /// Texture2D resource.
 pub trait Texture2D: Resource {
+	/// Returns the texture's current dimensions, format and properties.
 	fn info(&self) -> &Texture2DInfo;
 
-	/// Releases resources used for rendering to this texture while preserving its contents.
+	/// Releases cached framebuffers and multisample storage while preserving the texture's contents.
 	///
 	/// Call this when you're done rendering to the texture and only plan to sample from it.
-	/// Rendering to it again recreates the resources as needed.
+	/// Rendering or copying recreates the resources as needed.
 	fn trim(&mut self) {}
 }
 

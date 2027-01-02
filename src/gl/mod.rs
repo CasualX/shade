@@ -2,7 +2,7 @@
 OpenGL graphics backend.
 */
 
-use std::{fmt, mem, ops, ptr, slice};
+use std::{fmt, mem, ops, ptr};
 use std::any::type_name_of_val as name_of;
 use std::collections::HashMap;
 use std::cell::Cell;
@@ -29,6 +29,11 @@ mod objects;
 use self::cvt::*;
 use self::objects::*;
 
+const MAX_TEXTURES: usize = 32;
+
+/// OpenGL graphics device.
+///
+/// Shade expects exclusive control of the current context.
 pub struct GlGraphics {
 	generation: u32,
 	texture2d_default: GLuint,
@@ -47,17 +52,19 @@ impl GlGraphics {
 
 		let mut dynamic_vao = 0;
 		gl_check!(gl::GenVertexArrays(1, &mut dynamic_vao));
+		// Index uploads and draws share this VAO's element buffer binding.
+		gl_check!(gl::BindVertexArray(dynamic_vao));
 
-		let mut texture2d_default = 0;
-		gl_check!(gl::GenTextures(1, &mut texture2d_default));
-		gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture2d_default));
+		let mut draw_state = state::DrawState::default();
+		gl_check!(gl::ActiveTexture(gl::TEXTURE0));
+		let texture2d_default = draw_state.create_texture();
+		draw_state.bind_texture(texture2d_default);
 		gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE as GLint));
 		gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE as GLint));
 		gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::NEAREST as GLint));
 		gl_check!(gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::NEAREST as GLint));
 		let color = [0u8; 4];
 		gl_check!(gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGBA8 as GLint, 1, 1, 0, gl::RGBA, gl::UNSIGNED_BYTE, color.as_ptr() as *const GLvoid));
-		gl_check!(gl::BindTexture(gl::TEXTURE_2D, 0));
 
 		// Desktop GL requires this switch for sRGB attachments. OpenGL ES
 		// performs the conversion based on the attachment format by default.
@@ -69,7 +76,7 @@ impl GlGraphics {
 			texture2d_default,
 			dynamic_vao,
 			render_pass: Default::default(),
-			draw_state: Default::default(),
+			draw_state,
 			metrics: Default::default(),
 			max_samples: None,
 			#[cfg(target_os = "android")]
@@ -82,6 +89,10 @@ impl Drop for GlGraphics {
 	fn drop(&mut self) {
 		#[cfg(target_os = "android")]
 		drop(self.presenter.take());
+		gl_check!(gl::UseProgram(0));
+		self.draw_state.bind_array_buffer(0);
+		gl_check!(gl::BindVertexArray(0));
+		self.draw_state.bind_framebuffer(0);
 		gl_check!(gl::DeleteTextures(1, &self.texture2d_default));
 		gl_check!(gl::DeleteVertexArrays(1, &self.dynamic_vao));
 		generation::drop(self.generation);
@@ -137,14 +148,13 @@ impl crate::IGraphics for GlGraphics {
 		let mut buffer = 0;
 		gl_check!(gl::GenBuffers(1, &mut buffer));
 		self.draw_state.buffer_created(buffer);
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buffer));
+		self.draw_state.bind_array_buffer(buffer);
 		let gl_usage = match usage {
 			crate::BufferUsage::Static => gl::STATIC_DRAW,
 			crate::BufferUsage::Dynamic => gl::DYNAMIC_DRAW,
 			crate::BufferUsage::Stream => gl::STREAM_DRAW,
 		};
 		gl_check!(gl::BufferData(gl::ARRAY_BUFFER, alloc_size as GLsizeiptr, ptr::null::<GLvoid>(), gl_usage));
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, 0));
 
 		Box::new(GlVertexBuffer { generation: self.generation, buffer, size, _usage: usage, layout })
 	}
@@ -154,9 +164,8 @@ impl crate::IGraphics for GlGraphics {
 		let size = mem::size_of_val(data);
 		debug_assert!(offset + size <= buf.size, "Vertex buffer write out of bounds: {}..{} > {}", offset, offset + size, buf.size);
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buf.buffer));
+		self.draw_state.bind_array_buffer(buf.buffer);
 		gl_check!(gl::BufferSubData(gl::ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr() as *const _));
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, 0));
 	}
 
 	fn index_buffer_create(&mut self, size: usize, ty: crate::IndexType, usage: crate::BufferUsage) -> Box<dyn crate::IndexBuffer> {
@@ -166,15 +175,13 @@ impl crate::IGraphics for GlGraphics {
 		let mut buffer = 0;
 		gl_check!(gl::GenBuffers(1, &mut buffer));
 		self.draw_state.buffer_created(buffer);
-		// Upload without changing the active VAO's element buffer binding.
-		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, buffer));
+		self.draw_state.bind_indices(buffer);
 		let gl_usage = match usage {
 			crate::BufferUsage::Static => gl::STATIC_DRAW,
 			crate::BufferUsage::Dynamic => gl::DYNAMIC_DRAW,
 			crate::BufferUsage::Stream => gl::STREAM_DRAW,
 		};
-		gl_check!(gl::BufferData(gl::COPY_WRITE_BUFFER, alloc_size as GLsizeiptr, ptr::null::<GLvoid>(), gl_usage));
-		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, 0));
+		gl_check!(gl::BufferData(gl::ELEMENT_ARRAY_BUFFER, alloc_size as GLsizeiptr, ptr::null::<GLvoid>(), gl_usage));
 
 		Box::new(GlIndexBuffer { generation: self.generation, buffer, size, _usage: usage, ty })
 	}
@@ -184,9 +191,8 @@ impl crate::IGraphics for GlGraphics {
 		let size = mem::size_of_val(data);
 		debug_assert!(offset + size <= buf.size, "Index buffer write out of bounds: {}..{} > {}", offset, offset + size, buf.size);
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
-		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, buf.buffer));
-		gl_check!(gl::BufferSubData(gl::COPY_WRITE_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr() as *const _));
-		gl_check!(gl::BindBuffer(gl::COPY_WRITE_BUFFER, 0));
+		self.draw_state.bind_indices(buf.buffer);
+		gl_check!(gl::BufferSubData(gl::ELEMENT_ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr() as *const _));
 	}
 
 	fn shader_compile(&mut self, interface: &mut dyn crate::IShaderInterface, name: &str, defines: &[crate::ShaderDefine<'_>]) -> Box<dyn crate::ShaderProgram> {
@@ -211,6 +217,10 @@ impl crate::IGraphics for GlGraphics {
 
 	fn texture2d_read_into(&mut self, texture: &dyn crate::Texture2D, level: u8, data: &mut [u8]) {
 		texture2d::read_into(self, texture, level, data)
+	}
+
+	fn texture2d_copy(&mut self, args: &crate::CopyArgs) {
+		framebuffer::copy(self, args)
 	}
 }
 

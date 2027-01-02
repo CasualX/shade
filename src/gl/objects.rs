@@ -69,7 +69,8 @@ pub struct GlActiveUniform {
 	pub location: GLint,
 	pub array_size: GLint,
 	pub ty: GLenum,
-	pub texture_unit: i8,
+	pub texture_unit: GLint,
+	pub sampler_initialized: Cell<bool>,
 }
 pub struct GlShaderProgram {
 	pub generation: u32,

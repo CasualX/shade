@@ -21,27 +21,79 @@ impl VertexBindings {
 	}
 }
 
+// Shade owns the context. Bindings and pipeline state survive pass boundaries.
 #[derive(Default)]
 pub struct DrawState {
+	pass_framebuffer: GLuint,
+	read_framebuffer: Option<GLuint>,
+	draw_framebuffer: Option<GLuint>,
+	viewport: Option<cvmath::Bounds2i>,
+	active_unit: usize,
+	textures: [GLuint; MAX_TEXTURES],
 	mask: Option<crate::DrawMask>,
 	blend: Option<crate::BlendMode>,
-	// None is unknown at pass entry, Some(None) means disabled.
+	// None means unknown, Some(None) means disabled.
 	depth: Option<Option<crate::Compare>>,
 	cull: Option<Option<crate::CullMode>>,
 	scissor: Option<Option<cvmath::Bounds2<i32>>>,
 	program: GLuint,
+	array_buffer: GLuint,
 	indices: GLuint,
 	vertices: Option<VertexBindings>,
 	enabled_attribs: u32,
 }
 
 fn update<T: Copy + PartialEq>(cached: &mut Option<T>, value: T, apply: fn(T)) {
-	if cached.replace(value) != Some(value) {
+	if *cached != Some(value) {
 		apply(value);
+		*cached = Some(value);
 	}
 }
 
 impl DrawState {
+	pub fn begin(&mut self, framebuffer: GLuint, viewport: cvmath::Bounds2i) {
+		self.pass_framebuffer = framebuffer;
+		update(&mut self.viewport, viewport, |v| {
+			gl_check!(gl::Viewport(v.mins.x, v.mins.y, v.width(), v.height()));
+		});
+	}
+
+	pub fn bind_framebuffer(&mut self, fbo: GLuint) {
+		if self.read_framebuffer != Some(fbo) || self.draw_framebuffer != Some(fbo) {
+			gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, fbo));
+			self.read_framebuffer = Some(fbo);
+			self.draw_framebuffer = Some(fbo);
+		}
+	}
+
+	pub fn bind_read_framebuffer(&mut self, fbo: GLuint) {
+		update(&mut self.read_framebuffer, fbo, |id| gl_check!(gl::BindFramebuffer(gl::READ_FRAMEBUFFER, id)));
+	}
+
+	pub fn bind_draw_framebuffer(&mut self, fbo: GLuint) {
+		update(&mut self.draw_framebuffer, fbo, |id| gl_check!(gl::BindFramebuffer(gl::DRAW_FRAMEBUFFER, id)));
+	}
+
+	// Sampling only needs the binding. Skip selecting the unit if it already matches.
+	pub fn bind_sampler(&mut self, unit: usize, texture: GLuint) {
+		if self.textures[unit] == texture {
+			return;
+		}
+		if self.active_unit != unit {
+			gl_check!(gl::ActiveTexture(gl::TEXTURE0 + unit as GLenum));
+			self.active_unit = unit;
+		}
+		self.bind_texture(texture);
+	}
+
+	// Uploads and parameter changes operate on the currently active unit.
+	pub fn bind_texture(&mut self, texture: GLuint) {
+		if self.textures[self.active_unit] != texture {
+			gl_check!(gl::BindTexture(gl::TEXTURE_2D, texture));
+			self.textures[self.active_unit] = texture;
+		}
+	}
+
 	pub fn apply_mask(&mut self, mask: crate::DrawMask) {
 		update(&mut self.mask, mask, gl_draw_mask);
 	}
@@ -62,26 +114,63 @@ impl DrawState {
 		update(&mut self.scissor, scissor, gl_scissor);
 	}
 
-	// GL can recycle the name of a buffer dropped earlier in this pass.
+	// Resources can be dropped or trimmed without access to this cache.
+	// Invalidate stale bindings when GL recycles a name, before its first use.
+	pub fn create_texture(&mut self) -> GLuint {
+		let mut texture = 0;
+		gl_check!(gl::GenTextures(1, &mut texture));
+		self.texture_created(texture);
+		texture
+	}
+
+	fn texture_created(&mut self, texture: GLuint) {
+		for binding in &mut self.textures {
+			if *binding == texture {
+				*binding = 0;
+			}
+		}
+	}
+
+	pub fn framebuffer_created(&mut self, fbo: GLuint) {
+		if self.read_framebuffer == Some(fbo) {
+			self.read_framebuffer = None;
+		}
+		if self.draw_framebuffer == Some(fbo) {
+			self.draw_framebuffer = None;
+		}
+	}
+
 	pub fn buffer_created(&mut self, buffer: GLuint) {
 		if self.vertices.as_ref().is_some_and(|v| v.buffers.contains(&buffer)) {
 			self.vertices = None;
+		}
+		if self.array_buffer == buffer {
+			self.array_buffer = 0;
 		}
 		if self.indices == buffer {
 			self.indices = 0;
 		}
 	}
 
-	pub fn bind(&mut self, vao: GLuint, shader: &GlShaderProgram, vertices: &[crate::DrawVertexBuffer<'_>], indices: GLuint) {
-		let bindings = VertexBindings::new(vertices);
-		if self.program == 0 {
-			gl_check!(gl::BindVertexArray(vao));
+	// Changing ARRAY_BUFFER leaves the buffer captured by each attribute intact.
+	pub fn bind_array_buffer(&mut self, buffer: GLuint) {
+		if self.array_buffer != buffer {
+			gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buffer));
+			self.array_buffer = buffer;
 		}
-		if self.indices != indices {
-			gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, indices));
-			self.indices = indices;
-		}
+	}
 
+	pub fn bind_indices(&mut self, buffer: GLuint) {
+		if self.indices != buffer {
+			gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, buffer));
+			self.indices = buffer;
+		}
+	}
+
+	pub fn bind(&mut self, shader: &GlShaderProgram, vertices: &[crate::DrawVertexBuffer<'_>], indices: GLuint) {
+		self.bind_draw_framebuffer(self.pass_framebuffer);
+		self.bind_indices(indices);
+		let bindings = VertexBindings::new(vertices);
 		if self.program != shader.program {
 			gl_check!(gl::UseProgram(shader.program));
 			self.program = shader.program;
@@ -91,11 +180,12 @@ impl DrawState {
 		}
 
 		// Attribute locations and input types depend on the program.
-		self.enabled_attribs = gl_attributes(shader, vertices, self.enabled_attribs);
+		self.enabled_attribs = gl_attributes(self, shader, vertices);
 		self.vertices = bindings;
 	}
 
 	pub fn clear(&mut self, args: &crate::ClearArgs) {
+		self.bind_draw_framebuffer(self.pass_framebuffer);
 		self.apply_scissor(args.scissor);
 		// Clearing forces writes on for the selected attachments.
 		self.mask = None;
@@ -117,18 +207,6 @@ impl DrawState {
 			mask |= gl::STENCIL_BUFFER_BIT;
 		}
 		gl_check!(gl::Clear(mask));
-	}
-
-	pub fn finish(&mut self) {
-		if self.program != 0 {
-			gl_attributes_disable(self.enabled_attribs);
-			if self.indices != 0 {
-				gl_check!(gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, 0));
-			}
-			gl_check!(gl::BindVertexArray(0));
-			gl_check!(gl::UseProgram(0));
-		}
-		*self = Self::default();
 	}
 }
 
@@ -258,11 +336,12 @@ fn gl_attribute_uses_integer_input(ty: GLenum) -> bool {
 	)
 }
 
-fn gl_attributes(shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>], previous: u32) -> u32 {
+fn gl_attributes(state: &mut DrawState, shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>]) -> u32 {
+	let previous = state.enabled_attribs;
 	let mut enabled_attribs = 0u32;
 	for vb in data {
 		let buf = objects::vertex_buffer(vb.buffer);
-		gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, buf.buffer));
+		state.bind_array_buffer(buf.buffer);
 
 		let layout = buf.layout;
 		for attr in layout.attributes {
@@ -301,7 +380,6 @@ fn gl_attributes(shader: &GlShaderProgram, data: &[crate::DrawVertexBuffer<'_>],
 			gl_check!(gl::VertexAttribDivisor(attrib.location, divisor));
 		}
 	}
-	gl_check!(gl::BindBuffer(gl::ARRAY_BUFFER, 0));
 	gl_attributes_disable(previous & !enabled_attribs);
 
 	// Assert that all attributes are bound

@@ -1,6 +1,6 @@
 //! WebGL graphics backend.
 
-use std::{fmt, mem, ops, panic, slice};
+use std::{fmt, mem, ops, panic};
 use std::any::type_name_of_val as name_of;
 use std::collections::HashMap;
 use std::cell::Cell;
@@ -19,6 +19,7 @@ use self::objects::*;
 use api::types::*;
 
 type NameBuf = crate::sstring::SmallString<64>;
+const MAX_TEXTURES: usize = 32;
 
 pub fn log(s: impl fmt::Display) {
 	let s = s.to_string();
@@ -28,10 +29,6 @@ pub fn log(s: impl fmt::Display) {
 /// Sets up panic hook to log panics to the JavaScript console.
 pub fn setup_panic_hook() {
 	panic::set_hook(Box::new(|info| log(info)));
-}
-
-fn gl_viewport(viewport: &cvmath::Bounds2<i32>) {
-	unsafe { api::viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()) };
 }
 
 fn gl_texture_wrap(wrap: crate::TextureWrap) -> GLint {
@@ -77,6 +74,10 @@ fn gl_depth_func(v: crate::Compare) -> GLenum {
 	}
 }
 
+/// WebGL 2 graphics device.
+///
+/// Shade caches bindings and draw state across passes
+/// and expects exclusive control of the context and JS bridge.
 pub struct WebGLGraphics {
 	texture2d_default: GLuint,
 	render_pass: renderpass::RenderPassState,
@@ -88,20 +89,21 @@ pub struct WebGLGraphics {
 
 impl WebGLGraphics {
 	pub fn new() -> Self {
+		let mut draw_state = state::DrawState::default();
+		unsafe { api::activeTexture(api::TEXTURE0) };
 		let texture2d_default = unsafe { api::createTexture() };
-		unsafe { api::bindTexture(api::TEXTURE_2D, texture2d_default) };
+		draw_state.bind_texture(texture2d_default);
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_WRAP_S, api::CLAMP_TO_EDGE as GLint) };
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_WRAP_T, api::CLAMP_TO_EDGE as GLint) };
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_MIN_FILTER, api::NEAREST as GLint) };
 		unsafe { api::texParameteri(api::TEXTURE_2D, api::TEXTURE_MAG_FILTER, api::NEAREST as GLint) };
 		let data = [0u8; 4];
 		unsafe { api::texImage2D(api::TEXTURE_2D, 0, api::RGBA, 1, 1, 0, api::RGBA, api::UNSIGNED_BYTE, data.as_ptr() as *const _, 4) };
-		unsafe { api::bindTexture(api::TEXTURE_2D, 0) };
 
 		WebGLGraphics {
 			texture2d_default,
 			render_pass: Default::default(),
-			draw_state: Default::default(),
+			draw_state,
 			metrics: Default::default(),
 			max_samples: None,
 			presenter: None,
@@ -111,6 +113,7 @@ impl WebGLGraphics {
 
 impl Drop for WebGLGraphics {
 	fn drop(&mut self) {
+		self.draw_state.release();
 		unsafe { api::deleteTexture(self.texture2d_default) };
 	}
 }
@@ -172,9 +175,8 @@ impl crate::IGraphics for WebGLGraphics {
 			crate::BufferUsage::Stream => api::STREAM_DRAW,
 		};
 
-		unsafe { api::bindBuffer(api::ARRAY_BUFFER, buffer) };
+		self.draw_state.bind_array_buffer(buffer);
 		unsafe { api::bufferData(api::ARRAY_BUFFER, alloc_size as GLsizeiptr, std::ptr::null(), usage_enum) };
-		unsafe { api::bindBuffer(api::ARRAY_BUFFER, 0) };
 
 		return Box::new(WebGLVertexBuffer { buffer, size, layout, _usage: usage });
 	}
@@ -185,9 +187,8 @@ impl crate::IGraphics for WebGLGraphics {
 		let size = mem::size_of_val(data);
 		debug_assert!(offset + size <= buf.size, "Vertex buffer write out of bounds: {}..{} > {}", offset, offset + size, buf.size);
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
-		unsafe { api::bindBuffer(api::ARRAY_BUFFER, buf.buffer) };
+		self.draw_state.bind_array_buffer(buf.buffer);
 		unsafe { api::bufferSubData(api::ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr()) };
-		unsafe { api::bindBuffer(api::ARRAY_BUFFER, 0) };
 	}
 
 	fn index_buffer_create(&mut self, size: usize, ty: crate::IndexType, usage: crate::BufferUsage) -> Box<dyn crate::IndexBuffer> {
@@ -203,7 +204,6 @@ impl crate::IGraphics for WebGLGraphics {
 
 		self.draw_state.bind_indices(buffer);
 		unsafe { api::bufferData(api::ELEMENT_ARRAY_BUFFER, alloc_size as GLsizeiptr, std::ptr::null(), usage_enum) };
-		self.draw_state.bind_indices(0);
 
 		return Box::new(WebGLIndexBuffer { buffer, size, _usage: usage, ty });
 	}
@@ -215,7 +215,6 @@ impl crate::IGraphics for WebGLGraphics {
 		self.metrics.bytes_uploaded = usize::wrapping_add(self.metrics.bytes_uploaded, size);
 		self.draw_state.bind_indices(buf.buffer);
 		unsafe { api::bufferSubData(api::ELEMENT_ARRAY_BUFFER, offset as GLintptr, size as GLsizeiptr, data.as_ptr()) };
-		self.draw_state.bind_indices(0);
 	}
 
 	fn shader_compile(&mut self, interface: &mut dyn crate::IShaderInterface, name: &str, defines: &[crate::ShaderDefine<'_>]) -> Box<dyn crate::ShaderProgram> {
@@ -240,6 +239,10 @@ impl crate::IGraphics for WebGLGraphics {
 
 	fn texture2d_read_into(&mut self, texture: &dyn crate::Texture2D, level: u8, data: &mut [u8]) {
 		texture2d::read_into(self, texture, level, data)
+	}
+
+	fn texture2d_copy(&mut self, args: &crate::CopyArgs) {
+		framebuffer::copy(self, args)
 	}
 }
 

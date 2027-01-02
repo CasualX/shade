@@ -12,17 +12,17 @@ pub fn present(this: &mut GlGraphics, texture: &dyn crate::Texture2D, viewport: 
 	this.render_pass.assert_inactive(name_of(&present));
 	validate_present(texture);
 	#[cfg(not(target_os = "android"))]
-	blit_to_screen(texture, viewport);
+	blit_to_screen(&mut this.draw_state, texture, viewport);
 	#[cfg(target_os = "android")]
 	draw_to_screen(this, texture, viewport);
 }
 
 #[cfg(not(target_os = "android"))]
-fn blit_to_screen(texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
+fn blit_to_screen(state: &mut state::DrawState, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
 	let info = texture.info();
-	framebuffer::bind_color_target(texture);
-	gl_check!(gl::BindFramebuffer(gl::DRAW_FRAMEBUFFER, 0));
-	gl_check!(gl::Disable(gl::SCISSOR_TEST));
+	framebuffer::bind_color_target(state, texture);
+	state.bind_draw_framebuffer(0);
+	state.apply_scissor(None);
 	let magnify = viewport.width() > info.width || viewport.height() > info.height;
 	let filter = if magnify { info.props.filter_mag } else { info.props.filter_min };
 	let filter = match filter {
@@ -31,7 +31,6 @@ fn blit_to_screen(texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>
 	};
 	gl_check!(gl::BlitFramebuffer(0, 0, info.width, info.height,
 		viewport.mins.x, viewport.mins.y, viewport.maxs.x, viewport.maxs.y, gl::COLOR_BUFFER_BIT, filter));
-	gl_check!(gl::BindFramebuffer(gl::READ_FRAMEBUFFER, 0));
 }
 
 // GLSurfaceView uses a default EGL surface without automatic sRGB encoding.
@@ -50,13 +49,11 @@ fn draw_to_screen(this: &mut GlGraphics, texture: &dyn crate::Texture2D, viewpor
 			shader: crate::IGraphics::shader_compile(this, &mut source, "present.glsl", &[]),
 		}
 	});
-	gl_check!(gl::BindFramebuffer(gl::FRAMEBUFFER, 0));
-	gl_check!(gl::Viewport(viewport.mins.x, viewport.mins.y, viewport.width(), viewport.height()));
+	this.draw_state.begin(0, viewport);
 	this.render_pass = renderpass::RenderPassState::Presenting;
 	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
 		&crate::shaders::PostProcessCopyUniforms { texture },
 	]);
-	this.draw_state.finish();
 	this.render_pass = renderpass::RenderPassState::Idle;
 	this.presenter = Some(presenter);
 }

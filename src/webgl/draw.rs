@@ -2,7 +2,7 @@ use super::*;
 
 struct WebGLUniformSetter<'a> {
 	shader: &'a WebGLShaderProgram,
-	this: &'a WebGLGraphics,
+	this: &'a mut WebGLGraphics,
 }
 impl<'a> crate::UniformSetter for WebGLUniformSetter<'a> {
 	fn float(&mut self, name: &str, data: &[f32]) {
@@ -114,44 +114,24 @@ impl<'a> crate::UniformSetter for WebGLUniformSetter<'a> {
 	fn sampler2d(&mut self, name: &str, textures: &[&dyn crate::Texture2D]) {
 		if let Some(u) = self.shader.uniforms.get(name) {
 			debug_assert_eq!(u.size as usize, textures.len(), "Uniform {name:?} expected array size {} but got {}", u.size, textures.len());
-			if u.ty == api::SAMPLER_2D {
-				// OK
-			}
-			else if u.ty == api::SAMPLER_2D_SHADOW {
-				// OK
-			}
-			else {
+			if !matches!(u.ty, api::SAMPLER_2D | api::SAMPLER_2D_SHADOW) {
 				panic!("Uniform {name:?} has incompatible type for sampler2d: {:X?}", u.ty);
 			}
 
-			const MAX_TEXTURES: usize = 32;
-
-			// Ensure we don't exceed the maximum number of texture units
-			let base_unit = u.texture_unit as i32;
-			assert!(base_unit as usize + textures.len() <= MAX_TEXTURES && textures.len() <= MAX_TEXTURES, "Too many textures! {name}");
-
-			// Initialize texture unit assignments
-			let mut units: [mem::MaybeUninit<i32>; MAX_TEXTURES] = [mem::MaybeUninit::uninit(); MAX_TEXTURES];
-			let units = &mut units[..textures.len()];
-
-			for (i, unit) in units.iter_mut().enumerate() {
-				*unit = mem::MaybeUninit::new(base_unit + i as i32);
+			// The linked program retains its sampler units across draws and program switches.
+			let base_unit = u.texture_unit as usize;
+			if !u.sampler_initialized.get() {
+				assert!(base_unit + u.size as usize <= MAX_TEXTURES, "Too many textures! {name}");
+				let units: [GLint; MAX_TEXTURES] = std::array::from_fn(|i| u.texture_unit + i as GLint);
+				unsafe { api::uniform1iv(u.location, u.size, units.as_ptr()) };
+				u.sampler_initialized.set(true);
 			}
 
-			let units = unsafe { slice::from_raw_parts(units.as_ptr() as *const i32, units.len()) };
-
-			// Upload all sampler indices in one call
-			unsafe { api::uniform1iv(u.location, units.len() as i32, units.as_ptr()) };
-
-			// Bind textures to texture units
 			for (i, texture) in textures.iter().enumerate() {
 				let texture = objects::texture2d(self.this, *texture);
 				assert!(texture.info.props.usage.has(crate::TextureUsage::SAMPLED), "Texture was not created with SAMPLED usage");
-				let texture_unit = (base_unit + i as i32) as GLenum;
-				unsafe {
-					api::activeTexture(api::TEXTURE0 + texture_unit);
-					api::bindTexture(api::TEXTURE_2D, texture.texture);
-				}
+				let id = texture.texture;
+				self.this.draw_state.bind_sampler(base_unit + i, id);
 			}
 		}
 	}
