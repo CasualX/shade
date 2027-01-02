@@ -5,10 +5,11 @@ Shade
 [![crates.io](https://img.shields.io/crates/v/shade.svg)](https://crates.io/crates/shade)
 [![docs.rs](https://docs.rs/shade/badge.svg)](https://docs.rs/shade)
 
-Shade is a small Rust graphics library with a unified rendering API.
+Shade is a small Rust graphics library that makes beautiful games pleasant to build.
 
-It currently targets desktop OpenGL and WebGL, with shared types for buffers,
-textures, shaders, uniforms, images, and a handful of higher level rendering helpers.
+It provides a unified rendering API for desktop OpenGL and WebGL, with shared
+types for buffers, textures, shaders, uniforms, and images, plus a handful of
+higher-level rendering helpers.
 
 What It Includes
 ----------------
