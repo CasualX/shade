@@ -1,4 +1,10 @@
 //! Bundled shader sources.
+//!
+//! The `POST_PROCESS_*` shaders use [draw_quad](crate::RenderPass::draw_quad).
+//! Their default UVs sample a render target in its original orientation.
+//! For a top-left image origin, pass
+//! `ShaderDefine { name: "POST_PROCESS_FLIP_Y", value: None }` to
+//! [shader_compile](crate::IGraphics::shader_compile) to flip the UVs vertically.
 
 pub const COLOR: &str = include_str!("color.glsl");
 pub const GRADIENT: &str = include_str!("gradient.glsl");

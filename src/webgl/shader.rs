@@ -49,6 +49,10 @@ pub fn compile(_this: &mut WebGLGraphics, vertex_source: &str, fragment_source: 
 		unsafe { api::getActiveAttrib(program, i as u32, namebuf.len() as i32 - 1, &mut namelen, &mut size, &mut ty, namebuf.as_mut_ptr()) };
 		let name = str::from_utf8(&namebuf[..namelen as usize]).unwrap();
 
+		// Built-ins such as gl_VertexID have no bindable location.
+		if name.starts_with("gl_") {
+			continue;
+		}
 		let location = unsafe { api::getAttribLocation(program, name.as_ptr(), name.len()) };
 		debug_assert!(location >= 0, "Invalid attribute location: {}", name);
 		let location = location as GLuint;

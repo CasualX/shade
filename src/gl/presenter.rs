@@ -35,25 +35,24 @@ fn blit_to_screen(state: &mut state::DrawState, texture: &dyn crate::Texture2D, 
 
 // GLSurfaceView uses a default EGL surface without automatic sRGB encoding.
 #[cfg(target_os = "android")]
-pub struct Presenter {
-	quad: crate::d2::PostProcessQuad,
-	shader: Box<dyn crate::ShaderProgram>,
-}
-
-#[cfg(target_os = "android")]
 fn draw_to_screen(this: &mut GlGraphics, texture: &dyn crate::Texture2D, viewport: cvmath::Bounds2<i32>) {
 	let presenter = this.presenter.take().unwrap_or_else(|| {
 		let mut source = crate::shader_interface!(files { "present.glsl" => include_str!("../shaders/present.glsl") });
-		Presenter {
-			quad: crate::d2::PostProcessQuad::create(this),
-			shader: crate::IGraphics::shader_compile(this, &mut source, "present.glsl", &[]),
-		}
+		crate::IGraphics::shader_compile(this, &mut source, "present.glsl", &[])
 	});
 	this.draw_state.begin(0, viewport);
 	this.render_pass = renderpass::RenderPassState::Presenting;
-	presenter.quad.draw_to(this, &*presenter.shader, crate::BlendMode::Solid, &[
-		&crate::shaders::PostProcessCopyUniforms { texture },
-	]);
+	let quad = crate::DrawQuadArgs {
+		scissor: None,
+		blend_mode: crate::BlendMode::Solid,
+		depth_test: None,
+		cull_mode: None,
+		mask: crate::DrawMask::COLOR,
+		shader: &*presenter,
+		uniforms: &[&crate::shaders::PostProcessCopyUniforms { texture }],
+		instances: -1,
+	};
+	draw::arrays(this, &quad.as_draw_args());
 	this.render_pass = renderpass::RenderPassState::Idle;
 	this.presenter = Some(presenter);
 }

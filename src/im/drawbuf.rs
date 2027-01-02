@@ -5,7 +5,7 @@ type IndexT = u16;
 /// Pipeline state for a draw command.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PipelineState<'a> {
-	pub prim_type: PrimType,
+	pub prim_type: crate::PrimType,
 	pub scissor: Option<Bounds2<i32>>,
 	pub blend_mode: BlendMode,
 	pub depth_test: Option<Compare>,
@@ -294,11 +294,14 @@ impl<'a, V: TVertex, U: TUniform> DrawBuilder<'a, V, U> {
 		}
 	}
 
-	/// Begins adding a new geometry to the DrawBuilder.
+	/// Reserves `nverts` vertices and enough indices for `nprims` independent primitives.
 	pub fn begin<'b>(&'b mut self, prim_type: PrimType, nverts: usize, nprims: usize) -> PrimBuilder<'b, V> {
-		self.update_uniforms_if_changed();
+		let (prim_type, nindices) = match prim_type {
+			PrimType::Triangles => (crate::PrimType::Triangles, nprims * 3),
+			PrimType::Lines => (crate::PrimType::Lines, nprims * 2),
+		};
 
-		let nindices = nprims * match prim_type { PrimType::Triangles => 3, PrimType::Lines => 2, };
+		self.update_uniforms_if_changed();
 
 		let pipeline_state = PipelineState {
 			prim_type,

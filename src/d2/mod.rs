@@ -6,7 +6,6 @@ use super::*;
 
 mod paint;
 mod pen;
-mod post_process;
 mod scribe;
 mod sprite;
 mod panel;
@@ -19,8 +18,7 @@ mod curve;
 pub mod layout;
 pub mod polygon;
 
-// Backwards compatibility re-exports
-pub use im::{DrawBuffer, DrawBuilder, DrawPool};
+pub use im::{DrawBuffer, DrawBuilder, DrawPool, PrimType};
 
 pub use self::color::*;
 pub use self::textured::*;
@@ -29,7 +27,6 @@ pub use self::panel::*;
 pub use self::pen::Pen;
 pub use self::scribe::*;
 pub use self::sprite::Sprite;
-pub use self::post_process::PostProcessQuad;
 
 /// Generate vertex data from a template.
 pub trait ToVertex<V> {

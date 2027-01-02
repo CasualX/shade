@@ -132,6 +132,15 @@ pub fn clear(this: &mut GlGraphics, args: &crate::ClearArgs) {
 	this.draw_state.clear(args);
 }
 
+fn gl_prim_type(prim_type: crate::PrimType) -> GLenum {
+	match prim_type {
+		crate::PrimType::Lines => gl::LINES,
+		crate::PrimType::LineStrip => gl::LINE_STRIP,
+		crate::PrimType::Triangles => gl::TRIANGLES,
+		crate::PrimType::TriangleStrip => gl::TRIANGLE_STRIP,
+	}
+}
+
 pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 	this.render_pass.assert_active(name_of(&arrays));
 
@@ -155,10 +164,7 @@ pub fn arrays(this: &mut GlGraphics, args: &crate::DrawArgs) {
 		uniforms.visit(set);
 	}
 
-	let mode = match args.prim_type {
-		crate::PrimType::Lines => gl::LINES,
-		crate::PrimType::Triangles => gl::TRIANGLES,
-	};
+	let mode = gl_prim_type(args.prim_type);
 	if args.instances >= 0 {
 		gl_check!(gl::DrawArraysInstanced(mode, args.vertex_start as i32, (args.vertex_end - args.vertex_start) as i32, args.instances));
 	}
@@ -191,10 +197,7 @@ pub fn indexed(this: &mut GlGraphics, args: &crate::DrawIndexedArgs) {
 		uniforms.visit(set);
 	}
 
-	let mode = match args.prim_type {
-		crate::PrimType::Lines => gl::LINES,
-		crate::PrimType::Triangles => gl::TRIANGLES,
-	};
+	let mode = gl_prim_type(args.prim_type);
 	let count = args.index_end - args.index_start;
 	let type_ = match ib.ty {
 		crate::IndexType::U16 => gl::UNSIGNED_SHORT,

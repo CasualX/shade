@@ -43,7 +43,7 @@ pub struct GlGraphics {
 	metrics: crate::DrawMetrics,
 	max_samples: Option<GLint>,
 	#[cfg(target_os = "android")]
-	presenter: Option<presenter::Presenter>,
+	presenter: Option<Box<dyn crate::ShaderProgram>>,
 }
 
 impl GlGraphics {

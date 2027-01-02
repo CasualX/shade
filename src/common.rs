@@ -120,10 +120,22 @@ impl TIndices for Vec<Index3> {
 /// Primitive type.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub enum PrimType {
-	/// Triangles.
+	/// Independent triangles, three vertices each.
 	Triangles,
-	/// Lines.
+	/// Independent lines, two vertices each.
 	Lines,
+	/// Each vertex after the first two adds a triangle sharing the previous edge.
+	///
+	/// Submit each strip in its own [RenderPass::draw] or [RenderPass::draw_indexed] call.
+	/// For portability, avoid the maximum index value (`u16::MAX` or `u32::MAX`) in strips,
+	/// as some backends use it to restart the strip.
+	TriangleStrip,
+	/// Each vertex after the first adds a line from the preceding vertex.
+	///
+	/// Submit each strip in its own [RenderPass::draw] or [RenderPass::draw_indexed] call.
+	/// For portability, avoid the maximum index value (`u16::MAX` or `u32::MAX`) in strips,
+	/// as some backends use it to restart the strip.
+	LineStrip,
 }
 
 /// Blend mode.

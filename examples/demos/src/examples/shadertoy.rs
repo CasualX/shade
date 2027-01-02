@@ -16,11 +16,6 @@ const PROGRAM: &str = r#"
 #version unified 330 core, 300 es
 precision highp float;
 
-#ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-#endif
-
 VARYING vec2 v_uv;
 
 #ifdef FRAGMENT_SHADER
@@ -32,8 +27,8 @@ uniform float u_aspectRatio;
 
 #ifdef VERTEX_SHADER
 void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);
 }
 #endif
 
@@ -55,29 +50,36 @@ pub fn create(g: &mut dyn shade::IGraphics, _assets: &dyn AssetLoader) -> Box<dy
 }
 
 struct ShaderToy {
-	pp: shade::d2::PostProcessQuad,
 	shadertoy: Box<dyn shade::ShaderProgram>,
 }
 
 impl ShaderToy {
 	fn new(g: &mut dyn shade::IGraphics) -> ShaderToy {
-		let pp = shade::d2::PostProcessQuad::create(g);
 		let mut source = shade::shader_interface! {
 			files {
 				"main.glsl" => PROGRAM,
 			}
 		};
 		let shadertoy = g.shader_compile(&mut source, "main.glsl", &[]);
-		ShaderToy { pp, shadertoy }
+		ShaderToy { shadertoy }
 	}
 }
 
 impl DemoInterface for ShaderToy {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let mut pass = frame.begin(g);
-		self.pp.draw(&mut pass, &*self.shadertoy, shade::BlendMode::Solid, &[&ShaderToyUniforms {
-			time: frame.time as f32,
-			aspect_ratio: frame.viewport.size().x as f32 / frame.viewport.size().y as f32,
-		}]);
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Solid,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.shadertoy,
+			uniforms: &[&ShaderToyUniforms {
+				time: frame.time as f32,
+				aspect_ratio: frame.viewport.size().x as f32 / frame.viewport.size().y as f32,
+			}],
+			instances: -1,
+		});
 	}
 }

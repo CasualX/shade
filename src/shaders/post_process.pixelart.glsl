@@ -6,6 +6,21 @@ precision highp float;
 
 VARYING vec2 v_uv;
 
+#ifdef VERTEX_SHADER
+void main() {
+	v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);
+#ifdef POST_PROCESS_FLIP_Y
+	v_uv.y = 1.0 - v_uv.y;
+#endif
+}
+#endif
+
+#ifdef FRAGMENT_SHADER
+out vec4 o_fragColor;
+
+uniform sampler2D u_texture;
+
 vec2 pixelartSampleUV(sampler2D tex, vec2 uv) {
 	vec2 size_texels = vec2(textureSize(tex, 0));
 	vec2 texels = uv * size_texels;
@@ -19,21 +34,6 @@ vec2 pixelartSampleUV(sampler2D tex, vec2 uv) {
 	#endif
 	return sample_texels / size_texels;
 }
-
-#ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-
-void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
-}
-#endif
-
-#ifdef FRAGMENT_SHADER
-out vec4 o_fragColor;
-
-uniform sampler2D u_texture;
 
 void main() {
 	o_fragColor = texture(u_texture, pixelartSampleUV(u_texture, v_uv));

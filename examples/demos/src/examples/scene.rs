@@ -167,7 +167,7 @@ const DROP: Sprite = Sprite { left: 35.0, up: 35.0, right: 66.0, down: 66.0 };
 const BEAR: Sprite = Sprite { left: 3.0, up: 68.0, right: 49.0, down: 152.0 };
 
 fn floor_tile(cv: &mut shade::im::DrawBuilder<'_, MyVertex3, MyUniform3<'_>>, x: i32, y: i32, sprite: &Sprite) {
-	let mut cv = cv.begin(shade::PrimType::Triangles, 4, 2);
+	let mut cv = cv.begin(shade::im::PrimType::Triangles, 4, 2);
 	cv.add_indices_quad();
 	cv.add_vertex(MyVertex3 {
 		position: Vec3(x as f32 * 32.0, 0.0, y as f32 * 32.0),
@@ -192,7 +192,7 @@ fn floor_tile(cv: &mut shade::im::DrawBuilder<'_, MyVertex3, MyUniform3<'_>>, x:
 }
 
 fn floor_thing(cv: &mut shade::im::DrawBuilder<'_, MyVertex3, MyUniform3<'_>>, x: i32, y: i32, sprite: &Sprite) {
-	let mut cv = cv.begin(shade::PrimType::Triangles, 4, 2);
+	let mut cv = cv.begin(shade::im::PrimType::Triangles, 4, 2);
 	let yoffs = -7.0;
 	let zoffs1 = 12.0;
 	let zoffs2 = 24.0;

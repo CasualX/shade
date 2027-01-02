@@ -7,12 +7,12 @@ precision highp float;
 VARYING vec2 v_uv;
 
 #ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-
 void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);
+#ifdef POST_PROCESS_FLIP_Y
+	v_uv.y = 1.0 - v_uv.y;
+#endif
 }
 #endif
 

@@ -20,11 +20,6 @@ const PROGRAM: &str = r#"
 #version unified 330 core, 300 es
 precision highp float;
 
-#ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-#endif
-
 VARYING vec2 v_uv;
 
 #ifdef FRAGMENT_SHADER
@@ -38,8 +33,9 @@ uniform float u_levels;
 
 #ifdef VERTEX_SHADER
 void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);
+	v_uv.y = 1.0 - v_uv.y;
 }
 #endif
 
@@ -65,7 +61,6 @@ pub fn create(g: &mut dyn shade::IGraphics, assets: &dyn AssetLoader) -> Box<dyn
 }
 
 struct Dither {
-	pp: shade::d2::PostProcessQuad,
 	pp_shader: Box<dyn shade::ShaderProgram>,
 	texture: Box<dyn shade::Texture2D>,
 	dither: [Box<dyn shade::Texture2D>; 7],
@@ -89,14 +84,13 @@ impl Dither {
 			let image = shade::image::DecodedImage::load_memory(&bytes).unwrap();
 			g.image(&image)
 		};
-		let pp = shade::d2::PostProcessQuad::create_flipped(g);
 		let mut source = shade::shader_interface! {
 			files {
 				"main.glsl" => PROGRAM,
 			}
 		};
 		let pp_shader = g.shader_compile(&mut source, "main.glsl", &[]);
-		Dither { pp, pp_shader, texture, dither, dither_index: 0, levels: 3.0 }
+		Dither { pp_shader, texture, dither, dither_index: 0, levels: 3.0 }
 	}
 
 	fn next_index(&mut self, offset: isize) {
@@ -134,6 +128,15 @@ impl DemoInterface for Dither {
 			dither_scale: 1.0,
 			levels: self.levels,
 		};
-		self.pp.draw(&mut pass, &*self.pp_shader, shade::BlendMode::Alpha, &[&uniforms]);
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Alpha,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.pp_shader,
+			uniforms: &[&uniforms],
+			instances: -1,
+		});
 	}
 }

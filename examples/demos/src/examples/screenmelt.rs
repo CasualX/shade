@@ -21,7 +21,6 @@ pub fn create(g: &mut dyn shade::IGraphics, assets: &dyn AssetLoader) -> Box<dyn
 }
 
 struct ScreenMelt {
-	pp: shade::d2::PostProcessQuad,
 	pp_copy_shader: Box<dyn shade::ShaderProgram>,
 	pp_melt_shader: Box<dyn shade::ShaderProgram>,
 	gameplay_texture: Box<dyn shade::Texture2D>,
@@ -62,33 +61,47 @@ impl ScreenMelt {
 			let image = shade::image::DecodedImage::load_memory(&bytes).unwrap();
 			g.image(&image)
 		};
-		let pp = shade::d2::PostProcessQuad::create_flipped(g);
 		let mut shader_source = shade::shader_interface! {
 			files {
 				"post_process.copy.glsl" => shade::shaders::POST_PROCESS_COPY,
 				"post_process.melt.glsl" => shade::shaders::POST_PROCESS_MELT,
 			}
 		};
-		let pp_copy_shader = g.shader_compile(&mut shader_source, "post_process.copy.glsl", &[]);
-		let pp_melt_shader = g.shader_compile(&mut shader_source, "post_process.melt.glsl", &[]);
-		ScreenMelt { gameplay_texture, main_menu_texture, delay_texture, pp, pp_copy_shader, pp_melt_shader }
+		let defines = [shade::ShaderDefine { name: "POST_PROCESS_FLIP_Y", value: None }];
+		let pp_copy_shader = g.shader_compile(&mut shader_source, "post_process.copy.glsl", &defines);
+		let pp_melt_shader = g.shader_compile(&mut shader_source, "post_process.melt.glsl", &defines);
+		ScreenMelt { gameplay_texture, main_menu_texture, delay_texture, pp_copy_shader, pp_melt_shader }
 	}
 }
 
 impl DemoInterface for ScreenMelt {
 	fn draw(&mut self, frame: Frame, g: &mut dyn shade::IGraphics) {
 		let mut pass = frame.begin(g);
-		self.pp.draw(&mut pass,
-			&*self.pp_copy_shader,
-			shade::BlendMode::Alpha,
-			&[&shade::shaders::PostProcessCopyUniforms {
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Alpha,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.pp_copy_shader,
+			uniforms: &[&shade::shaders::PostProcessCopyUniforms {
 				texture: &*self.gameplay_texture,
 			}],
-		);
-		self.pp.draw(&mut pass, &*self.pp_melt_shader, shade::BlendMode::Alpha, &[&PostProcessMeltUniforms {
-			scene: &*self.main_menu_texture,
-			delays: &*self.delay_texture,
-			time: (frame.time as f32 - 2.0) * 2.0,
-		}]);
+			instances: -1,
+		});
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Alpha,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.pp_melt_shader,
+			uniforms: &[&PostProcessMeltUniforms {
+				scene: &*self.main_menu_texture,
+				delays: &*self.delay_texture,
+				time: (frame.time as f32 - 2.0) * 2.0,
+			}],
+			instances: -1,
+		});
 	}
 }

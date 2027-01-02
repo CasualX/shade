@@ -554,7 +554,7 @@ impl AtlasViewer {
 			},
 		];
 		{
-			let mut prim = buf.begin(shade::PrimType::Triangles, 4, 2);
+			let mut prim = buf.begin(d2::PrimType::Triangles, 4, 2);
 			prim.add_indices_quad();
 			prim.add_vertices(&vertices);
 		}

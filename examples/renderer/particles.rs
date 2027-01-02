@@ -36,10 +36,9 @@ out vec4 frag_color;
 
 const UPDATE_COMMON: &str = r#"
 #ifdef VERTEX_SHADER
-in vec2 a_pos;
-
 void main() {
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	vec2 uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 }
 #endif
 
@@ -252,7 +251,6 @@ pub struct Renderable {
 	positions: [Box<dyn shade::Texture2D>; 2],
 	index: usize,
 	last_time: f32,
-	pp: shade::d2::PostProcessQuad,
 }
 
 static INSTANCE_QUAD: [shade::d2::TexturedVertex; 6] = [
@@ -343,7 +341,6 @@ impl Renderable {
 			positions: [positions, positions2],
 			index: 0,
 			last_time: 0.0,
-			pp: shade::d2::PostProcessQuad::create(g),
 		}
 	}
 
@@ -368,7 +365,16 @@ impl Renderable {
 			bounds: self.bounds,
 		};
 		self.last_time = globals.time;
-		self.pp.draw(&mut pass, &*self.materials[0].update, shade::BlendMode::Solid, &[globals, &uniforms]);
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Solid,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.materials[0].update,
+			uniforms: &[globals, &uniforms],
+			instances: -1,
+		});
 
 		pass.end();
 		self.index = dst;

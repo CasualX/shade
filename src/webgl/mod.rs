@@ -84,7 +84,7 @@ pub struct WebGLGraphics {
 	draw_state: state::DrawState,
 	metrics: crate::DrawMetrics,
 	max_samples: Option<GLint>,
-	presenter: Option<presenter::Presenter>,
+	presenter: Option<Box<dyn crate::ShaderProgram>>,
 }
 
 impl WebGLGraphics {

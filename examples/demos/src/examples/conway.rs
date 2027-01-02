@@ -7,13 +7,6 @@ const CONWAY_PROGRAM: &str = r#"
 #version unified 330 core, 300 es
 precision highp float;
 
-#ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-#endif
-
-VARYING vec2 v_uv;
-
 #ifdef FRAGMENT_SHADER
 out vec4 o_fragColor;
 #endif
@@ -27,8 +20,8 @@ int alive_at(ivec2 p, ivec2 size) {
 
 #ifdef VERTEX_SHADER
 void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	vec2 uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 }
 #endif
 
@@ -57,11 +50,6 @@ const DISPLAY_PROGRAM: &str = r#"
 #version unified 330 core, 300 es
 precision highp float;
 
-#ifdef VERTEX_SHADER
-in vec2 a_pos;
-in vec2 a_uv;
-#endif
-
 VARYING vec2 v_uv;
 
 #ifdef FRAGMENT_SHADER
@@ -72,8 +60,8 @@ uniform sampler2D u_state;
 
 #ifdef VERTEX_SHADER
 void main() {
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos, 0.0, 1.0);
+	v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);
 }
 #endif
 
@@ -100,7 +88,6 @@ pub fn create(g: &mut dyn shade::IGraphics, _assets: &dyn AssetLoader) -> Box<dy
 }
 
 struct Conway {
-	pp: shade::d2::PostProcessQuad,
 	conway_shader: Box<dyn shade::ShaderProgram>,
 	display_shader: Box<dyn shade::ShaderProgram>,
 	field_size: Vec2i,
@@ -110,7 +97,6 @@ struct Conway {
 
 impl Conway {
 	fn new(g: &mut dyn shade::IGraphics) -> Conway {
-		let pp = shade::d2::PostProcessQuad::create(g);
 		let mut source = shade::shader_interface! {
 			files {
 				"conway.glsl" => CONWAY_PROGRAM,
@@ -133,7 +119,7 @@ impl Conway {
 		};
 		let state0 = g.texture2d(&info, &seed);
 		let state1 = g.texture2d_create(&info);
-		Conway { pp, conway_shader, display_shader, field_size, ping: 0, state: [state0, state1] }
+		Conway { conway_shader, display_shader, field_size, ping: 0, state: [state0, state1] }
 	}
 
 	fn step(&mut self, g: &mut dyn shade::IGraphics) {
@@ -146,7 +132,16 @@ impl Conway {
 			..Default::default()
 		});
 		let uniforms = StateUniforms { state: src };
-		self.pp.draw(&mut pass, &*self.conway_shader, shade::BlendMode::Solid, &[&uniforms]);
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Solid,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.conway_shader,
+			uniforms: &[&uniforms],
+			instances: -1,
+		});
 		pass.end();
 		self.ping = 1 - self.ping;
 	}
@@ -158,7 +153,16 @@ impl DemoInterface for Conway {
 		let mut pass = frame.begin(g);
 		shade::clear!(pass, color: Vec4(0.0, 0.0, 0.0, 1.0));
 		let uniforms = StateUniforms { state: &*self.state[self.ping] };
-		self.pp.draw(&mut pass, &*self.display_shader, shade::BlendMode::Solid, &[&uniforms]);
+		pass.draw_quad(&shade::DrawQuadArgs {
+			scissor: None,
+			blend_mode: shade::BlendMode::Solid,
+			depth_test: None,
+			cull_mode: None,
+			mask: shade::DrawMask::COLOR,
+			shader: &*self.display_shader,
+			uniforms: &[&uniforms],
+			instances: -1,
+		});
 	}
 }
 

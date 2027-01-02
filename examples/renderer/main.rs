@@ -251,7 +251,7 @@ impl RendererDemo {
 
 
 fn draw_box(buf: &mut shade::im::DrawBuilder<'_, shade::d3::ColorVertex3, shade::d3::ColorUniform3>, renderable: &dyn IRenderable) {
-	let mut p = buf.begin(shade::PrimType::Lines, 8, 12);
+	let mut p = buf.begin(shade::im::PrimType::Lines, 8, 12);
 
 	static INDICES: [[bool; 3]; 8] = [
 		[false, false, false],

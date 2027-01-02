@@ -58,7 +58,6 @@ pub fn create(g: &mut dyn shade::IGraphics, assets: &dyn AssetLoader) -> Box<dyn
 struct PixelArt {
 	textured_shader: Box<dyn shade::ShaderProgram>,
 	pixelart_shader: Box<dyn shade::ShaderProgram>,
-	pp: shade::d2::PostProcessQuad,
 	pp_copy_shader: Box<dyn shade::ShaderProgram>,
 	pp_crt_shader: Box<dyn shade::ShaderProgram>,
 	line_shader: Box<dyn shade::ShaderProgram>,
@@ -94,14 +93,12 @@ impl PixelArt {
 		let pixelart_shader = g.shader_compile(&mut shader_source, "pixelart.glsl", &[]);
 		let line_shader = g.shader_compile(&mut shader_source, "color.glsl", &[]);
 		let hud_font = load_font(g, assets, "font/font.json", "font/font.png", false);
-		let pp = shade::d2::PostProcessQuad::create(g);
 		let pp_copy_shader = g.shader_compile(&mut shader_source, "post_process.copy.glsl", &[]);
 		let pp_crt_shader = g.shader_compile(&mut shader_source, "post_process.crt.glsl", &[]);
 
 		let mut demo = PixelArt {
 			textured_shader,
 			pixelart_shader,
-			pp,
 			pp_copy_shader,
 			pp_crt_shader,
 			line_shader,
@@ -273,7 +270,7 @@ impl PixelArt {
 		];
 
 		{
-			let mut prim = cv.begin(shade::PrimType::Triangles, 4, 2);
+			let mut prim = cv.begin(d2::PrimType::Triangles, 4, 2);
 			for &(uv, local) in &corners {
 				let scaled = (self.pan + local) * self.zoom;
 				let pos = rotate * (screen_center + scaled);
@@ -393,23 +390,33 @@ impl DemoInterface for PixelArt {
 
 		let texture = &**self.render_texture.as_ref().expect("render texture was not created");
 		match self.post_process_mode {
-			PostProcessMode::None => self.pp.draw(&mut pass,
-				&*self.pp_copy_shader,
-				shade::BlendMode::Solid,
-				&[&shade::shaders::PostProcessCopyUniforms {
+			PostProcessMode::None => pass.draw_quad(&shade::DrawQuadArgs {
+				scissor: None,
+				blend_mode: shade::BlendMode::Solid,
+				depth_test: None,
+				cull_mode: None,
+				mask: shade::DrawMask::COLOR,
+				shader: &*self.pp_copy_shader,
+				uniforms: &[&shade::shaders::PostProcessCopyUniforms {
 					texture,
 				}],
-			),
-			PostProcessMode::Crt => self.pp.draw(&mut pass,
-				&*self.pp_crt_shader,
-				shade::BlendMode::Solid,
-				&[&shade::shaders::PostProcessCrtUniforms {
+				instances: -1,
+			}),
+			PostProcessMode::Crt => pass.draw_quad(&shade::DrawQuadArgs {
+				scissor: None,
+				blend_mode: shade::BlendMode::Solid,
+				depth_test: None,
+				cull_mode: None,
+				mask: shade::DrawMask::COLOR,
+				shader: &*self.pp_crt_shader,
+				uniforms: &[&shade::shaders::PostProcessCrtUniforms {
 					texture,
 					scanline_count: viewport.height() as f32 * 0.25,
 					time: frame.time as f32,
 					..Default::default()
 				}],
-			),
+				instances: -1,
+			}),
 		}
 
 		self.draw_turn_zoom_overlay(&mut pass, viewport);

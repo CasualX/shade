@@ -126,6 +126,48 @@ pub struct DrawArgs<'a> {
 	pub instances: i32,
 }
 
+/// Arguments for [draw_quad](RenderPass::draw_quad).
+pub struct DrawQuadArgs<'a> {
+	/// Scissor rectangle.
+	pub scissor: Option<cvmath::Bounds2<i32>>,
+	/// Blend mode.
+	pub blend_mode: BlendMode,
+	/// Depth test.
+	pub depth_test: Option<Compare>,
+	/// Triangle culling mode.
+	pub cull_mode: Option<CullMode>,
+	/// Draw mask.
+	pub mask: DrawMask,
+	/// Shader with no vertex attributes.
+	pub shader: &'a dyn ShaderProgram,
+	/// Uniforms.
+	pub uniforms: &'a [&'a dyn UniformVisitor],
+	/// Number of instances to draw.
+	///
+	/// If this is less than zero, instanced drawing is disabled.
+	pub instances: i32,
+}
+
+impl<'a> DrawQuadArgs<'a> {
+	#[inline]
+	pub(crate) fn as_draw_args(&self) -> DrawArgs<'a> {
+		DrawArgs {
+			scissor: self.scissor,
+			blend_mode: self.blend_mode,
+			depth_test: self.depth_test,
+			cull_mode: self.cull_mode,
+			mask: self.mask,
+			prim_type: PrimType::TriangleStrip,
+			shader: self.shader,
+			uniforms: self.uniforms,
+			vertices: &[],
+			vertex_start: 0,
+			vertex_end: 4,
+			instances: self.instances,
+		}
+	}
+}
+
 /// Arguments for [draw_indexed](RenderPass::draw_indexed).
 pub struct DrawIndexedArgs<'a> {
 	/// Scissor rectangle.
@@ -182,7 +224,7 @@ pub struct CopyArgs<'a> {
 pub struct DrawMetrics {
 	/// Time spent between `begin()` and `end()`.
 	pub draw_duration: time::Duration,
-	/// Number of `draw()` and `draw_indexed()` calls.
+	/// Number of draw calls, including quads and indexed draws.
 	pub draw_call_count: u32,
 	/// Number of vertex references submitted across all instances.
 	/// Indexed draws count each index, including repeated indices.
@@ -273,6 +315,42 @@ impl RenderPass<'_> {
 	#[inline]
 	pub fn draw(&mut self, args: &DrawArgs) {
 		self.inner.draw(args)
+	}
+
+	/// Draw a quad without vertex or index buffers.
+	///
+	/// Each instance draws a four-vertex [PrimType::TriangleStrip] with
+	/// `gl_VertexID` values 0 through 3. The triangles are `(0, 1, 2)` and
+	/// `(2, 1, 3)`. Use `gl_InstanceID` to position each instance independently.
+	///
+	/// The vertex shader chooses the corner positions. For a unit square,
+	/// use the low bit of the vertex ID for X and the next bit for Y.
+	///
+	/// ```text
+	/// 0 --- 1    (0, 0) --- (1, 0)
+	/// |   / |       |     /    |
+	/// | /   |       |   /      |
+	/// 2 --- 3    (0, 1) --- (1, 1)
+	/// ```
+	///
+	/// These GLSL functions can be copied into the vertex shader.
+	/// `shade_quad_pos()` maps the square to the full viewport with
+	/// vertex 0 at the lower left in OpenGL clip space.
+	///
+	/// ```glsl
+	/// #ifdef VERTEX_SHADER
+	/// vec2 shade_quad_uv() {
+	///     return vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	/// }
+	///
+	/// vec2 shade_quad_pos() {
+	///     return shade_quad_uv() * 2.0 - 1.0;
+	/// }
+	/// #endif
+	/// ```
+	#[inline]
+	pub fn draw_quad(&mut self, args: &DrawQuadArgs) {
+		self.draw(&args.as_draw_args())
 	}
 
 	/// Draw indexed primitives.
